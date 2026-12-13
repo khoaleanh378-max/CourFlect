@@ -3,14 +3,8 @@
 import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { voteReview } from '@/app/lecturers/[id]/actions';
-
-function Arrow() {
-  return (
-    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-      <path d="M12 5l7 8h-4v6H9v-6H5z" fill="currentColor" />
-    </svg>
-  );
-}
+import { useT } from '@/i18n/client';
+import { ArrowUpIcon } from './Icons';
 
 export default function VoteButtons({
   reviewId,
@@ -27,6 +21,7 @@ export default function VoteButtons({
   signedIn: boolean;
   disabled?: boolean; // your own review
 }) {
+  const { t } = useT();
   const router = useRouter();
   const [state, setState] = useState({ score, vote: myVote });
   const [error, setError] = useState('');
@@ -52,25 +47,12 @@ export default function VoteButtons({
 
   return (
     <div className="vote">
-      <button
-        type="button"
-        aria-label="Upvote"
-        aria-pressed={state.vote === 1}
-        disabled={disabled || pending}
-        onClick={() => cast(1)}
-      >
-        <Arrow />
+      <button type="button" aria-label={t.card.upvote} aria-pressed={state.vote === 1} disabled={disabled || pending} onClick={() => cast(1)}>
+        <ArrowUpIcon />
       </button>
       <span aria-live="polite">{state.score}</span>
-      <button
-        type="button"
-        className="down"
-        aria-label="Downvote"
-        aria-pressed={state.vote === -1}
-        disabled={disabled || pending}
-        onClick={() => cast(-1)}
-      >
-        <Arrow />
+      <button type="button" className="down" aria-label={t.card.downvote} aria-pressed={state.vote === -1} disabled={disabled || pending} onClick={() => cast(-1)}>
+        <ArrowUpIcon />
       </button>
       {error && <span className="form-error" role="alert">{error}</span>}
     </div>

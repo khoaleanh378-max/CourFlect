@@ -3,33 +3,41 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient, getCurrentUser } from '@/lib/supabase/server';
+import { getDict } from '@/i18n/server';
+import type { Dict } from '@/i18n/dictionaries';
 
 export type ReviewState = { ok?: boolean; error?: string };
 
-const RATING = 'Choose a rating from 1 to 5 stars.';
-const DIFFICULTY = 'Rate the difficulty from 1 to 5.';
-
-const reviewSchema = z.object({
-  lecturerId: z.string().uuid('Lecturer not found.'),
-  rating: z.coerce.number().int(RATING).min(1, RATING).max(5, RATING),
-  difficulty: z.coerce.number().int(DIFFICULTY).min(1, DIFFICULTY).max(5, DIFFICULTY),
-  wouldTakeAgain: z.enum(['yes', 'no', '']).transform((v) => (v === '' ? null : v === 'yes')),
-  subjectId: z.union([z.string().uuid(), z.literal('')]).transform((v) => v || null),
-  tags: z.array(z.string().uuid()).max(5, 'Choose up to 5 traits.'),
-  comment: z.string().trim().max(2000, 'Keep your review under 2000 characters.'),
-});
+// Messages are built per request so they come out in the visitor's language.
+const reviewSchema = (t: Dict) =>
+  z.object({
+    lecturerId: z.string().uuid(t.errors.lecturerMissing),
+    rating: z.coerce.number().int(t.errors.rating).min(1, t.errors.rating).max(5, t.errors.rating),
+    difficulty: z.coerce.number().int(t.errors.difficulty).min(1, t.errors.difficulty).max(5, t.errors.difficulty),
+    wouldTakeAgain: z.enum(['yes', 'no', '']).transform((v) => (v === '' ? null : v === 'yes')),
+    subjectId: z.union([z.string().uuid(), z.literal('')]).transform((v) => v || null),
+    tags: z.array(z.string().uuid()).max(5, t.errors.tooManyTraits),
+    comment: z.string().trim().max(2000, t.errors.comment),
+  });
 
 // Row-level security and the database functions make the final decision; this maps their errors.
-function dbMessage(error: { code?: string; message: string }, fallback: string) {
-  if (error.code === '42501') return 'Your account can’t do this. Use your university email.';
-  if (error.code === 'P0001') return error.message;
-  if (error.code === '23503') return 'That lecturer, subject or trait no longer exists.';
+function dbMessage(t: Dict, error: { code?: string; message: string }, fallback: string) {
+  if (error.code === '42501') return t.errors.notAllowed;
+  if (error.code === 'P0001') {
+    // The database raises these in English; map the known ones to the visitor's language.
+    if (error.message.startsWith('Choose up to 5 traits')) return t.errors.tooManyTraits;
+    if (error.message.startsWith('Pick a subject')) return t.errors.wrongSubject;
+    if (error.message.startsWith('You are posting too fast')) return t.errors.tooFast;
+    return error.message;
+  }
+  if (error.code === '23503') return t.errors.missingItem;
   console.error(error);
   return fallback;
 }
 
 export async function submitReview(_prev: ReviewState, formData: FormData): Promise<ReviewState> {
-  const parsed = reviewSchema.safeParse({
+  const { t } = await getDict();
+  const parsed = reviewSchema(t).safeParse({
     lecturerId: formData.get('lecturerId'),
     rating: formData.get('rating'),
     difficulty: formData.get('difficulty'),
@@ -41,7 +49,7 @@ export async function submitReview(_prev: ReviewState, formData: FormData): Prom
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const user = await getCurrentUser();
-  if (!user) return { error: 'Sign in to review this lecturer.' };
+  if (!user) return { error: t.errors.signInToReview };
 
   const v = parsed.data;
   const supabase = await createClient();
@@ -54,44 +62,40 @@ export async function submitReview(_prev: ReviewState, formData: FormData): Prom
     p_comment: v.comment,
     p_tags: v.tags,
   });
-  if (error) return { error: dbMessage(error, 'Couldn’t save your review. Try again.') };
+  if (error) return { error: dbMessage(t, error, t.errors.saveFailed) };
 
   revalidatePath(`/lecturers/${v.lecturerId}`);
   return { ok: true };
 }
 
 // value: 1 = up, -1 = down, 0 = remove vote
-export async function voteReview(
-  reviewId: string,
-  lecturerId: string,
-  value: number
-): Promise<{ error?: string }> {
+export async function voteReview(reviewId: string, lecturerId: string, value: number): Promise<{ error?: string }> {
+  const { t } = await getDict();
   if (!z.string().uuid().safeParse(reviewId).success || ![-1, 0, 1].includes(value)) {
-    return { error: 'Invalid vote.' };
+    return { error: t.errors.voteInvalid };
   }
   const user = await getCurrentUser();
-  if (!user) return { error: 'Sign in to vote.' };
+  if (!user) return { error: t.errors.voteSignIn };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc('vote_review', { p_review: reviewId, p_value: value });
   if (error) {
-    if (error.code === '42501') return { error: 'You can’t vote on this review.' };
-    return { error: dbMessage(error, 'Couldn’t save your vote.') };
+    if (error.code === '42501') return { error: t.errors.voteDenied };
+    return { error: dbMessage(t, error, t.errors.voteFailed) };
   }
   return {};
 }
 
 export async function reportReview(reviewId: string): Promise<{ error?: string }> {
-  if (!z.string().uuid().safeParse(reviewId).success) return { error: 'Invalid review.' };
+  const { t } = await getDict();
+  if (!z.string().uuid().safeParse(reviewId).success) return { error: t.errors.reportInvalid };
   const user = await getCurrentUser();
-  if (!user) return { error: 'Sign in to report a review.' };
+  if (!user) return { error: t.errors.reportSignIn };
 
   const supabase = await createClient();
-  const { error } = await supabase
-    .from('review_reports')
-    .insert({ review_id: reviewId, user_id: user.id });
+  const { error } = await supabase.from('review_reports').insert({ review_id: reviewId, user_id: user.id });
   if (error && error.code !== '23505') {
-    return { error: dbMessage(error, 'Couldn’t send your report.') }; // 23505 = already reported
+    return { error: dbMessage(t, error, t.errors.reportFailed) }; // 23505 = already reported
   }
   return {};
 }

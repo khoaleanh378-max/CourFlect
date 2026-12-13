@@ -11,21 +11,19 @@ function Star({ fill }: { fill: number }) {
   );
 }
 
-// rating 0-5 (decimals fill partially); null means unrated.
+// rating 0-5 (decimals fill partially); null means unrated. `label` is the translated screen-reader text.
 export default function Stars({
   rating,
+  label,
   size = 'md',
 }: {
   rating: number | null;
-  size?: 'xs' | 'sm' | 'md' | 'lg';
+  label: string;
+  size?: 'sm' | 'md' | 'lg';
 }) {
   const value = rating ?? 0;
   return (
-    <span
-      className={`stars stars-${size}`}
-      role="img"
-      aria-label={rating == null ? 'No ratings yet' : `Rated ${rating} out of 5`}
-    >
+    <span className={`stars stars-${size}`} role="img" aria-label={label}>
       {[0, 1, 2, 3, 4].map((i) => (
         <Star key={i} fill={Math.max(0, Math.min(1, value - i))} />
       ))}

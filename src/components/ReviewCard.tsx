@@ -1,62 +1,68 @@
 import type { Review } from '@/lib/types';
+import type { Dict, Locale } from '@/i18n/dictionaries';
+import { fmt, tagLabel } from '@/i18n/dictionaries';
 import { timeAgo } from '@/lib/time';
 import VoteButtons from './VoteButtons';
 import ShareButton from './ShareButton';
 import ReportButton from './ReportButton';
 
+// Figma page 3: RATE / DIFF badges on the left, name + "would (not) take again", review, #tags, votes.
 export default function ReviewCard({
   review,
   lecturerId,
   signedIn,
   isOwn,
+  t,
+  locale,
 }: {
   review: Review;
   lecturerId: string;
   signedIn: boolean;
   isOwn: boolean;
+  t: Dict;
+  locale: Locale;
 }) {
   // A stable pseudo-number from the review id: it can't identify the author.
   const anon = String(parseInt(review.id.slice(0, 4), 16) % 10000).padStart(4, '0');
+  const hashtags = [
+    ...(review.subject_code ? [review.subject_code] : []),
+    ...review.tag_names.map((n) => tagLabel(t, n)),
+  ];
 
   return (
-    <li className="review" id={`review-${review.id}`}>
-      <div className="review-badges">
-        <div className="badge badge-rating">
+    <li className="rcard" id={`review-${review.id}`}>
+      <div className="rcard-badges">
+        <div className="rbadge rate">
           <b>{review.rating}</b>
-          <span>Rating</span>
+          <span>{t.card.rate}</span>
         </div>
-        <div className="badge badge-difficulty">
+        <div className="rbadge diff">
           <b>{review.difficulty ?? '–'}</b>
-          <span>Difficulty</span>
+          <span>{t.card.diff}</span>
         </div>
       </div>
 
-      <div className="review-body">
-        <div className="review-meta">
-          <strong>{isOwn ? 'Your review' : `Anonymous ${anon}`}</strong>
-          {review.subject_code && <span className="pill-dark">Subject: {review.subject_code}</span>}
-        </div>
+      <div className="rcard-body">
+        <p className="rcard-head">
+          <strong>{isOwn ? t.card.yours : fmt(t.card.anon, { n: anon })}</strong>
+          {review.would_take_again != null && (
+            <span> {review.would_take_again ? t.card.again : t.card.notAgain}</span>
+          )}
+        </p>
 
-        {review.comment ? (
-          <p className="review-text">{review.comment}</p>
-        ) : (
-          <p className="review-text muted">No written comment.</p>
+        <p className={`rcard-text${review.comment ? '' : ' muted'}`}>
+          {review.comment ?? t.card.noComment}
+        </p>
+
+        {hashtags.length > 0 && (
+          <p className="rcard-tags">{hashtags.map((h) => `#${h}`).join('  ')}</p>
         )}
 
-        {(review.would_take_again != null || review.tag_names.length > 0) && (
-          <ul className="chip-list review-chips">
-            {review.would_take_again != null && (
-              <li className="chip chip-strong">
-                Would take again: {review.would_take_again ? 'Yes' : 'No'}
-              </li>
-            )}
-            {review.tag_names.map((t) => (
-              <li className="chip" key={t}>{t}</li>
-            ))}
-          </ul>
-        )}
-
-        <div className="review-actions">
+        <div className="rcard-foot">
+          <time dateTime={review.created_at}>{timeAgo(review.created_at, locale)}</time>
+          {!isOwn && <ReportButton reviewId={review.id} lecturerId={lecturerId} signedIn={signedIn} />}
+          <ShareButton reviewId={review.id} />
+          <span className="spacer" />
           <VoteButtons
             reviewId={review.id}
             lecturerId={lecturerId}
@@ -65,14 +71,7 @@ export default function ReviewCard({
             signedIn={signedIn}
             disabled={isOwn}
           />
-          <span className="spacer" />
-          {!isOwn && <ReportButton reviewId={review.id} lecturerId={lecturerId} signedIn={signedIn} />}
-          <ShareButton reviewId={review.id} />
         </div>
-
-        <time className="review-time" dateTime={review.created_at}>
-          {timeAgo(review.created_at)}
-        </time>
       </div>
     </li>
   );

@@ -1,38 +1,31 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Header from '@/components/Header';
-import LecturerHero from '@/components/LecturerHero';
+import { LecturerImage, LecturerTop, SimilarList, SubjectsBox } from '@/components/LecturerHero';
 import ReviewSection from '@/components/ReviewSection';
-import {
-  getLecturer,
-  getLecturerStats,
-  getMyReview,
-  getReviews,
-  getSimilar,
-  getTags,
-  getTraits,
-} from '@/lib/data';
+import { getLecturer, getLecturerStats, getMyReview, getReviews, getSimilar, getTags } from '@/lib/data';
 import { getCurrentUser } from '@/lib/supabase/server';
+import { getDict } from '@/i18n/server';
 
 type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  const lecturer = await getLecturer(id);
-  return { title: lecturer ? lecturer.name : 'Lecturer not found' };
+  const [lecturer, { t }] = await Promise.all([getLecturer(id), getDict()]);
+  return { title: lecturer ? lecturer.name : t.errors.lecturerMissing };
 }
 
+// Figma page 3: name + stars + tags, photo, subjects box, reviews column, "You might also know…" column.
 export default async function LecturerPage({ params }: Props) {
   const { id } = await params;
-  const lecturer = await getLecturer(id);
+  const [lecturer, { locale, t }] = await Promise.all([getLecturer(id), getDict()]);
   if (!lecturer) notFound();
 
   const user = await getCurrentUser();
   const signedIn = Boolean(user);
 
-  const [stats, traits, similar, reviews, mine, tags] = await Promise.all([
+  const [stats, similar, reviews, mine, tags] = await Promise.all([
     getLecturerStats(id),
-    getTraits(id),
     getSimilar(lecturer),
     getReviews(id, signedIn),
     signedIn ? getMyReview(id) : Promise.resolve(null),
@@ -40,10 +33,12 @@ export default async function LecturerPage({ params }: Props) {
   ]);
 
   return (
-    <>
-      <Header minimal />
-      <main>
-        <LecturerHero lecturer={lecturer} stats={stats} traits={traits} similar={similar} />
+    <div className="page page-lecturer">
+      <Header />
+      <main className="lecturer-grid">
+        <LecturerTop lecturer={lecturer} t={t} />
+        <LecturerImage lecturer={lecturer} t={t} />
+        <SubjectsBox lecturer={lecturer} t={t} />
         <ReviewSection
           lecturer={lecturer}
           stats={stats}
@@ -51,8 +46,11 @@ export default async function LecturerPage({ params }: Props) {
           mine={mine}
           tags={tags}
           signedIn={signedIn}
+          t={t}
+          locale={locale}
         />
+        <SimilarList similar={similar} t={t} />
       </main>
-    </>
+    </div>
   );
 }

@@ -1,39 +1,33 @@
 import Link from 'next/link';
 import Header from '@/components/Header';
-import LecturerCard from '@/components/LecturerCard';
-import { getTopRated } from '@/lib/data';
+import { ArrowRightIcon } from '@/components/Icons';
+import { getDict } from '@/i18n/server';
 
-// Hero copy and image: swap these for your final content.
-// For an image, put a file in /public (e.g. hero.jpg) and set HERO_IMAGE = '/hero.jpg'.
-const HERO_TEXT = 'See how your lecturers teach, and share how they taught you';
-const HERO_IMAGE: string | null = null;
-
+// Figma page 1: gradient background, headline + Start Reflect pill, decorative rounded squares, tagline.
 export default async function Home() {
-  const featured = await getTopRated(3).catch(() => []); // the hero still works if data fails
+  const { t } = await getDict();
 
   return (
-    <>
-      <Header />
-      <section
-        className="hero"
-        style={HERO_IMAGE ? { backgroundImage: `url(${HERO_IMAGE})` } : undefined}
-      >
-        <h1>{HERO_TEXT}</h1>
+    <div className="home">
+      <Header variant="home" />
+
+      <div className="home-art" aria-hidden="true">
+        <span className="shape g1 s-l1" />
+        <span className="shape g2 s-l2" />
+        <span className="shape dark s-l3" />
+        <span className="shape g1 s-r1" />
+        <span className="shape dark s-r2" />
+      </div>
+
+      <section className="home-hero">
+        <h1>{t.home.hero}</h1>
+        <Link href="/reflect" className="start">
+          {t.home.start}
+          <ArrowRightIcon />
+        </Link>
       </section>
 
-      {featured.length > 0 && (
-        <section className="featured">
-          <h2>Top rated</h2>
-          <div className="card-grid">
-            {featured.map((l) => (
-              <LecturerCard key={l.id} lecturer={l} />
-            ))}
-          </div>
-          <p>
-            <Link href="/reflect">Browse all lecturers</Link>
-          </p>
-        </section>
-      )}
-    </>
+      <p className="home-tagline">{t.home.tagline}</p>
+    </div>
   );
 }

@@ -1,0 +1,102 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import { createClient, getCurrentProfile } from '@/lib/supabase/server';
+
+// Thao tác quản trị. Quyền ghi thật sự do RLS (policy "admin write" dùng is_admin()) bảo vệ:
+// kể cả gọi thẳng các action này bằng tài khoản khác thì DB vẫn từ chối.
+// Kiểm tra role ở đây chỉ để báo lỗi sớm và rõ ràng.
+
+const uuid = z.string().uuid();
+
+async function adminClient() {
+  const profile = await getCurrentProfile();
+  if (profile?.role !== 'admin') redirect('/');
+  return createClient();
+}
+
+// Lỗi đưa lên URL (?error=...) để trang admin hiện ra, không cần client component.
+function done(error?: { message: string } | null) {
+  revalidatePath('/admin');
+  if (error) redirect(`/admin?error=${encodeURIComponent(error.message)}`);
+  redirect('/admin');
+}
+
+export async function updateRole(formData: FormData) {
+  const supabase = await adminClient();
+  const id = String(formData.get('id') ?? '');
+  const roleRaw = String(formData.get('role') ?? '');
+  const role = ['student', 'lecturer', 'admin'].includes(roleRaw) ? roleRaw : null;
+  const lecturerRaw = String(formData.get('lecturer_id') ?? '');
+  const lecturerId = role === 'lecturer' && uuid.safeParse(lecturerRaw).success ? lecturerRaw : null;
+  if (!uuid.safeParse(id).success) return done({ message: 'Invalid user' });
+
+  // CHECK trong DB: role = lecturer thì bắt buộc có lecturer_id
+  const { error } = await supabase.from('profiles').update({ role, lecturer_id: lecturerId }).eq('id', id);
+  done(error);
+}
+
+export async function createSemester(formData: FormData) {
+  const supabase = await adminClient();
+  const name = String(formData.get('name') ?? '').trim().slice(0, 60);
+  if (!name) return done({ message: 'Semester name is required' });
+  const { error } = await supabase.from('semesters').insert({ name, is_open: false });
+  done(error);
+}
+
+export async function toggleSemester(formData: FormData) {
+  const supabase = await adminClient();
+  const id = String(formData.get('id') ?? '');
+  if (!uuid.safeParse(id).success) return done({ message: 'Invalid semester' });
+  const { error } = await supabase
+    .from('semesters')
+    .update({ is_open: formData.get('is_open') !== 'true' })
+    .eq('id', id);
+  done(error);
+}
+
+export async function createLecturer(formData: FormData) {
+  const supabase = await adminClient();
+  const name = String(formData.get('name') ?? '').trim().slice(0, 100);
+  const genderRaw = String(formData.get('gender') ?? 'other');
+  const gender = ['male', 'female', 'other'].includes(genderRaw) ? genderRaw : 'other';
+  const department = String(formData.get('department') ?? '').trim().slice(0, 100) || null;
+  if (!name) return done({ message: 'Lecturer name is required' });
+  const { error } = await supabase.from('lecturers').insert({ name, gender, department });
+  done(error);
+}
+
+export async function createSubject(formData: FormData) {
+  const supabase = await adminClient();
+  const code = String(formData.get('code') ?? '').trim().toUpperCase().slice(0, 20);
+  const name = String(formData.get('name') ?? '').trim().slice(0, 120);
+  if (!code || !name) return done({ message: 'Subject code and name are required' });
+  const { error } = await supabase.from('subjects').insert({ code, name });
+  done(error);
+}
+
+export async function createAssignment(formData: FormData) {
+  const supabase = await adminClient();
+  const ids = ['lecturer_id', 'subject_id', 'semester_id'].map((k) => String(formData.get(k) ?? ''));
+  if (!ids.every((v) => uuid.safeParse(v).success)) return done({ message: 'Choose lecturer, subject and semester' });
+  const [lecturer_id, subject_id, semester_id] = ids;
+  const { error } = await supabase.from('teaching_assignments').insert({ lecturer_id, subject_id, semester_id });
+  done(error);
+}
+
+// Chạy lại PhoBERT cho các phiếu còn 'pending' hoặc 'failed' (Space free hay ngủ nên có thể lỗi lần đầu).
+export async function reanalyzeSentiment() {
+  await adminClient(); // chỉ admin được bấm
+  const { analyzePending } = await import('@/lib/sentiment');
+  let result: { ok: number; failed: number };
+  try {
+    result = await analyzePending();
+  } catch (e) {
+    // Thường là thiếu PHOBERT_API_URL / SUPABASE_SECRET_KEY trong .env.local
+    return done({ message: e instanceof Error ? e.message : 'PhoBERT error' });
+  }
+  revalidatePath('/admin');
+  redirect(`/admin?ai=${result.ok}-${result.failed}`);
+}

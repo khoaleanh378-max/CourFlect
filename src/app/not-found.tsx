@@ -1,14 +1,16 @@
 import Link from 'next/link';
 import Header from '@/components/Header';
+import { getDict } from '@/i18n/server';
 
-export default function NotFound() {
+export default async function NotFound() {
+  const { t } = await getDict();
   return (
-    <>
-      <Header />
+    <div className="page">
+      <Header variant="home" />
       <main className="page-message">
-        <h1>Page not found</h1>
-        <p><Link href="/reflect">Browse all lecturers</Link></p>
+        <h1>{t.notFound.title}</h1>
+        <p><Link href="/reflect">{t.notFound.browse}</Link></p>
       </main>
-    </>
+    </div>
   );
 }
