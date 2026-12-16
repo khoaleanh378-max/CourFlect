@@ -42,6 +42,7 @@ export default async function Header({ variant = 'minimal' }: { variant?: 'home'
               {profile?.role === 'student' && <Link href="/evaluate">{t.account.evaluate}</Link>}
               {profile?.role === 'lecturer' && <Link href="/my-results">{t.account.results}</Link>}
               {profile?.role === 'admin' && <Link href="/admin">{t.account.admin}</Link>}
+              <Link href="/account/password">{t.password.title}</Link>
               <form action={signOut}>
                 <button type="submit">{t.account.signOut}</button>
               </form>

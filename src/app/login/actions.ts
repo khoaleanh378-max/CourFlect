@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/format';
+import { DEFAULT_PASSWORD } from '@/lib/password';
 import { getDict } from '@/i18n/server';
 import type { Dict } from '@/i18n/dictionaries';
 
@@ -29,7 +30,12 @@ export async function signIn(_prev: AuthState, formData: FormData): Promise<Auth
   const { error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: t.auth.badCredentials };
 
-  redirect(safeNext(String(formData.get('next') ?? '/'))); // throws; keep outside try/catch
+  const next = safeNext(String(formData.get('next') ?? '/'));
+  // Còn dùng mật khẩu mặc định thì mời đổi trước (có thể bỏ qua)
+  if (parsed.data.password === DEFAULT_PASSWORD) {
+    redirect(`/account/password?first=1&next=${encodeURIComponent(next)}`);
+  }
+  redirect(next); // throws; keep outside try/catch
 }
 
 export async function signOut() {

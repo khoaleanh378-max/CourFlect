@@ -10,12 +10,14 @@ import onnxruntime as ort
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
+from segment import Segmenter
 from phobert_tok import PhobertTokenizer  # tokenizer tự viết, không cần transformers/torch (tiết kiệm ~200MB RAM)
 
 MODEL_DIR = os.environ.get("MODEL_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "model"))
 MAX_LEN = 256  # PhoBERT nhận tối đa 256 token
 
 tokenizer = PhobertTokenizer(MODEL_DIR)
+segment = Segmenter(MODEL_DIR)  # "nhiệt tình" → "nhiệt_tình"
 with open(os.path.join(MODEL_DIR, "config.json"), encoding="utf-8") as f:
     ID2LABEL = {int(k): v for k, v in json.load(f)["id2label"].items()}
 
@@ -41,8 +43,7 @@ def health():
 
 @app.post("/predict")
 def predict(req: Req):
-    # ⚠️ Nếu lúc fine-tune có tách từ (VnCoreNLP / underthesea: "giảng_viên") thì tách y hệt ở đây.
-    ids = np.array([tokenizer.encode(req.text.strip(), MAX_LEN)], dtype=np.int64)
+    ids = np.array([tokenizer.encode(segment(req.text), MAX_LEN)], dtype=np.int64)
     logits = session.run(["logits"], {"input_ids": ids, "attention_mask": np.ones_like(ids)})[0][0]
     probs = np.exp(logits - logits.max())
     probs /= probs.sum()  # softmax

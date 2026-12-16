@@ -4,6 +4,7 @@
 // Việc gửi review KHÔNG phụ thuộc hàm này: nó chạy sau khi đã trả trang cho sinh viên (next/server after()).
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isClearlyNegative } from '@/lib/sentiment-lexicon';
 
 export type Sentiment = 'negative' | 'neutral' | 'positive';
 
@@ -84,7 +85,7 @@ async function callGradio(base: string, text: string, signal: AbortSignal): Prom
 
 // Gọi API 1 câu. Có timeout + thử lại (backoff 2s, 4s) vì Space có thể đang ngủ.
 // Kết quả mong đợi từ model: {"label": "positive", "score": 0.93} (xem phobert-space/app.py)
-export async function analyzeText(text: string): Promise<{ label: Sentiment; score: number }> {
+export async function analyzeText(text: string): Promise<{ label: Sentiment; score: number | null }> {
   const url = process.env.PHOBERT_API_URL;
   if (!url) throw new Error('Missing PHOBERT_API_URL');
   // 'gradio' (mặc định): Space Gradio miễn phí. 'fastapi': server FastAPI riêng (POST {text} → {label, score}).
@@ -98,6 +99,8 @@ export async function analyzeText(text: string): Promise<{ label: Sentiment; sco
       const label = normalizeLabel(body.label);
       if (!label) throw new Error(`Unknown label from PhoBERT: ${String(body.label)}`);
       const score = Math.min(1, Math.max(0, Number(body.score) || 0));
+      // Có từ chửi mà model bỏ sót → tiêu cực. score = null để biết nhãn này do từ điển, không phải do PhoBERT.
+      if (label !== 'negative' && isClearlyNegative(text, label, score)) return { label: 'negative', score: null };
       return { label, score };
     } catch (e) {
       lastError = e;

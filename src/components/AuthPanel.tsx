@@ -20,7 +20,7 @@ function SignInForm({ next }: { next: string }) {
     <form action={action}>
       <input type="hidden" name="next" value={next} />
       <label htmlFor="email">{t.auth.email}</label>
-      <input id="email" name="email" type="email" required autoComplete="email" />
+      <input id="email" name="email" type="email" required autoComplete="email" placeholder="dhexample@student.stu.edu.vn" />
       <label htmlFor="password">{t.auth.password}</label>
       <input id="password" name="password" type="password" required autoComplete="current-password" />
       <Feedback state={state} />

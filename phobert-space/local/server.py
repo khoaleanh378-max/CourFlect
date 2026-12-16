@@ -2,6 +2,7 @@
 # Web gọi: POST http://127.0.0.1:8000/predict  {"text": "..."}  →  {"label": "positive", "score": 0.93}
 # Chạy:  python -m uvicorn server:app --port 8000   (đứng trong thư mục phobert-space/local)
 import os
+import sys
 
 import torch
 from fastapi import FastAPI
@@ -17,6 +18,12 @@ tokenizer = AutoTokenizer.from_pretrained(MODEL_PATH)
 model = AutoModelForSequenceClassification.from_pretrained(MODEL_PATH)
 model.eval()  # chạy CPU là đủ: PhoBERT-base mất khoảng < 0.5 giây mỗi câu
 
+# Dùng chung bộ tách từ với bản Render để hai nơi chấm giống nhau
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "render"))
+from segment import Segmenter  # noqa: E402
+
+segment = Segmenter(MODEL_PATH)  # "nhiệt tình" → "nhiệt_tình"
+
 app = FastAPI(title="PhoBERT sentiment (local)")
 
 
@@ -31,8 +38,7 @@ def health():
 
 @app.post("/predict")
 def predict(req: Req):
-    # ⚠️ Nếu lúc fine-tune có tách từ (VnCoreNLP / underthesea: "giảng_viên") thì tách y hệt ở đây.
-    inputs = tokenizer(req.text.strip(), return_tensors="pt", truncation=True, max_length=MAX_LEN)
+    inputs = tokenizer(segment(req.text), return_tensors="pt", truncation=True, max_length=MAX_LEN)
     with torch.no_grad():
         probs = torch.softmax(model(**inputs).logits, dim=-1)[0]
     idx = int(probs.argmax())

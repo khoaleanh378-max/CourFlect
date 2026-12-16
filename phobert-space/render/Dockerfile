@@ -18,7 +18,7 @@ p='/run/secrets/HF_TOKEN'; tok=open(p).read().strip() if os.path.exists(p) else 
 snapshot_download(repo_id=os.environ['HF_MODEL_REPO'], local_dir='/app/model', token=tok, \
 allow_patterns=['model.onnx','config.json','tokenizer_config.json','added_tokens.json','vocab.txt','bpe.codes'])"
 
-COPY server.py phobert_tok.py ./
+COPY server.py phobert_tok.py segment.py ./
 
 # Render cấp cổng qua biến PORT (mặc định 10000)
 CMD ["sh", "-c", "uvicorn server:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1"]
