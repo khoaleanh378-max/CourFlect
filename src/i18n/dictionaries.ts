@@ -191,8 +191,8 @@ export const en = {
     addAssignment: 'Add assignment',
     evaluations: { one: '{n} evaluation', other: '{n} evaluations' } as Plural,
     ai: 'Sentiment analysis (PhoBERT)',
-    aiStatus: 'Analyzed: {analyzed} · Waiting: {pending} · Failed: {failed}',
-    aiRetry: 'Analyze waiting / failed forms',
+    aiStatus: 'Reviews analyzed: {analyzed} · Waiting: {pending}',
+    aiRetry: 'Analyze waiting reviews',
     aiDone: 'Done: {ok} analyzed, {failed} still failing.',
   },
   about: {
@@ -396,9 +396,9 @@ export const vi: Dict = {
     addAssignment: 'Thêm phân công',
     evaluations: { one: '{n} phiếu', other: '{n} phiếu' },
     ai: 'Phân tích cảm xúc (PhoBERT)',
-    aiStatus: 'Đã phân tích: {analyzed} · Đang chờ: {pending} · Lỗi: {failed}',
-    aiRetry: 'Phân tích lại phiếu chờ / lỗi',
-    aiDone: 'Xong: {ok} phiếu đã phân tích, {failed} phiếu vẫn lỗi.',
+    aiStatus: 'Review đã phân tích: {analyzed} · Đang chờ: {pending}',
+    aiRetry: 'Phân tích các review đang chờ',
+    aiDone: 'Xong: {ok} review đã phân tích, {failed} review bị lỗi.',
   },
   about: {
     title: 'Về CouRflect',

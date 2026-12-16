@@ -1,7 +1,9 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import { z } from 'zod';
+import { analyzeReview } from '@/lib/sentiment';
 import { createClient, getCurrentUser } from '@/lib/supabase/server';
 import { getDict } from '@/i18n/server';
 import type { Dict } from '@/i18n/dictionaries';
@@ -53,7 +55,7 @@ export async function submitReview(_prev: ReviewState, formData: FormData): Prom
 
   const v = parsed.data;
   const supabase = await createClient();
-  const { error } = await supabase.rpc('submit_review', {
+  const { data: reviewId, error } = await supabase.rpc('submit_review', {
     p_lecturer: v.lecturerId,
     p_rating: v.rating,
     p_difficulty: v.difficulty,
@@ -63,6 +65,11 @@ export async function submitReview(_prev: ReviewState, formData: FormData): Prom
     p_tags: v.tags,
   });
   if (error) return { error: dbMessage(t, error, t.errors.saveFailed) };
+
+  // PhoBERT chạy SAU khi đã trả trang cho sinh viên: AI chậm hay lỗi không làm hỏng việc gửi review.
+  if (typeof reviewId === 'string' && process.env.PHOBERT_API_URL) {
+    after(() => analyzeReview(reviewId));
+  }
 
   revalidatePath(`/lecturers/${v.lecturerId}`);
   return { ok: true };

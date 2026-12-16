@@ -1,17 +1,16 @@
 // src/lib/sentiment.ts
-// Gọi PhoBERT (FastAPI trên HuggingFace Space) để phân tích cảm xúc góp ý, rồi ghi vào bảng evaluations.
-// Luồng: phiếu đã lưu với status = 'pending' → gọi AI → 'analyzed' (có nhãn) hoặc 'failed' (tăng retry_count).
-// Việc gửi phiếu KHÔNG phụ thuộc hàm này: nó chạy sau khi đã trả trang cho sinh viên (next/server after()).
+// Gọi PhoBERT để phân tích cảm xúc bình luận trong bảng reviews (cột sentiment, sentiment_score).
+// Luồng: review đã lưu → gọi AI → ghi nhãn. Lỗi thì sentiment để trống để thử lại sau.
+// Việc gửi review KHÔNG phụ thuộc hàm này: nó chạy sau khi đã trả trang cho sinh viên (next/server after()).
 import 'server-only';
 import { createAdminClient } from '@/lib/supabase/admin';
 
 export type Sentiment = 'negative' | 'neutral' | 'positive';
 
-const MAX_RETRY = 5; // quá số lần này thì thôi, admin xem tay
 const TIMEOUT_MS = Number(process.env.PHOBERT_TIMEOUT_MS ?? 60_000); // Space free ngủ → lần đầu có thể mất ~30–60s
 const ATTEMPTS = 3;
 
-// Đổi nhãn model trả về thành 1 trong 3 giá trị mà CHECK của bảng evaluations chấp nhận.
+// Đổi nhãn model trả về thành 1 trong 3 giá trị mà CHECK của bảng reviews chấp nhận.
 // Hỗ trợ "positive"/"POS"/"tích cực" và dạng "LABEL_0..2" (thứ tự lấy từ PHOBERT_LABELS).
 function normalizeLabel(raw: unknown): Sentiment | null {
   const s = String(raw ?? '').trim().toLowerCase();
@@ -108,59 +107,64 @@ export async function analyzeText(text: string): Promise<{ label: Sentiment; sco
   throw lastError;
 }
 
-// Phân tích 1 phiếu theo id. Không bao giờ ném lỗi ra ngoài: lỗi → status 'failed' để thử lại sau.
-export async function analyzeEvaluation(id: string): Promise<boolean> {
-  const db = createAdminClient();
-  const { data: row, error } = await db
-    .from('evaluations')
-    .select('id, comment, retry_count')
-    .eq('id', id)
-    .maybeSingle();
-  if (error || !row) {
-    console.error('[sentiment] cannot read evaluation', error?.message);
-    return false;
-  }
-
-  // Không có góp ý thì không có gì để phân tích
-  if (!row.comment || !row.comment.trim()) {
-    await db.from('evaluations').update({ status: 'analyzed', sentiment: null, sentiment_score: null }).eq('id', id);
-    return true;
-  }
-
+// Phân tích 1 review theo id. Không ném lỗi ra ngoài: lỗi → sentiment để trống, admin bấm "Phân tích lại" sau.
+export async function analyzeReview(id: string): Promise<boolean> {
   try {
+    const db = createAdminClient();
+    // Xoá nhãn cũ trước: sinh viên có thể vừa sửa bình luận, nhãn cũ không còn đúng nữa
+    const { data: row, error } = await db
+      .from('reviews')
+      .update({ sentiment: null, sentiment_score: null })
+      .eq('id', id)
+      .select('comment')
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row?.comment?.trim()) return true; // review chỉ chấm sao, không có gì để phân tích
+
     const { label, score } = await analyzeText(row.comment);
-    await db
-      .from('evaluations')
-      .update({ status: 'analyzed', sentiment: label, sentiment_score: score })
-      .eq('id', id);
+    // Chỉ ghi nếu bình luận vẫn y nguyên: bị sửa trong lúc chờ AI thì lần gọi sau sẽ lo
+    const { error: saveError } = await db
+      .from('reviews')
+      .update({ sentiment: label, sentiment_score: score })
+      .eq('id', id)
+      .eq('comment', row.comment);
+    if (saveError) throw new Error(saveError.message);
     return true;
   } catch (e) {
     console.error('[sentiment] PhoBERT failed', e instanceof Error ? e.message : e);
-    await db
-      .from('evaluations')
-      .update({ status: 'failed', retry_count: (row.retry_count ?? 0) + 1 })
-      .eq('id', id);
     return false;
   }
 }
 
-// Chạy lại cho các phiếu còn 'pending' hoặc 'failed' (nút ở trang admin). Làm tuần tự để không dồn tải lên Space free.
+// Chạy cho các review có bình luận nhưng chưa có nhãn (nút ở trang admin). Tuần tự để không dồn tải lên server free.
 export async function analyzePending(limit = 20): Promise<{ ok: number; failed: number }> {
-  // Thiếu cấu hình thì dừng luôn, không đánh dấu oan các phiếu là 'failed'
-  if (!process.env.PHOBERT_API_URL) throw new Error('Missing PHOBERT_API_URL in .env.local');
-  const db = createAdminClient();
-  const { data } = await db
-    .from('evaluations')
+  if (!process.env.PHOBERT_API_URL) throw new Error('Missing PHOBERT_API_URL');
+  const { data, error } = await createAdminClient()
+    .from('reviews')
     .select('id')
-    .in('status', ['pending', 'failed'])
-    .lt('retry_count', MAX_RETRY)
+    .not('comment', 'is', null)
+    .is('sentiment', null)
     .limit(limit);
+  if (error) throw new Error(error.message);
 
   let ok = 0;
   let failed = 0;
   for (const { id } of data ?? []) {
-    if (await analyzeEvaluation(id)) ok++;
-    else failed++;
+    if (await analyzeReview(id)) ok++;
+    else {
+      failed++;
+      break; // PhoBERT đang không gọi được: dừng luôn, khỏi bắt admin chờ hết danh sách
+    }
   }
   return { ok, failed };
+}
+
+// Số review đã có nhãn / còn chờ, cho trang admin (chỉ đếm, không đọc nội dung hay người viết).
+export async function countReviewSentiment(): Promise<{ analyzed: number; pending: number }> {
+  const db = createAdminClient();
+  const [done, waiting] = await Promise.all([
+    db.from('reviews').select('id', { count: 'exact', head: true }).not('sentiment', 'is', null),
+    db.from('reviews').select('id', { count: 'exact', head: true }).not('comment', 'is', null).is('sentiment', null),
+  ]);
+  return { analyzed: done.count ?? 0, pending: waiting.count ?? 0 };
 }

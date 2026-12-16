@@ -86,7 +86,7 @@ export async function createAssignment(formData: FormData) {
   done(error);
 }
 
-// Chạy lại PhoBERT cho các phiếu còn 'pending' hoặc 'failed' (Space free hay ngủ nên có thể lỗi lần đầu).
+// Chạy PhoBERT cho các review có bình luận nhưng chưa có nhãn (server free hay ngủ nên có thể lỗi lần đầu).
 export async function reanalyzeSentiment() {
   await adminClient(); // chỉ admin được bấm
   const { analyzePending } = await import('@/lib/sentiment');

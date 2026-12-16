@@ -1,6 +1,6 @@
 // src/lib/supabase/admin.ts
 // Client Supabase dùng SECRET KEY (service_role): BỎ QUA RLS. Chỉ dùng phía server cho việc hệ thống
-// (ghi kết quả PhoBERT vào bảng evaluations). 'server-only' làm build báo lỗi nếu lỡ import vào client.
+// (ghi kết quả PhoBERT vào bảng reviews). 'server-only' làm build báo lỗi nếu lỡ import vào client.
 import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 

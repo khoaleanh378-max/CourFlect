@@ -1,8 +1,6 @@
 'use server';
 
 import { redirect } from 'next/navigation';
-import { after } from 'next/server';
-import { analyzeEvaluation } from '@/lib/sentiment';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { getDict } from '@/i18n/server';
@@ -28,8 +26,7 @@ export async function submitEvaluation(
   const comment = String(formData.get('comment') ?? '').trim().slice(0, 2000);
 
   const supabase = await createClient();
-  // Hàm trả về id phiếu vừa lưu (status = 'pending') để gửi cho PhoBERT
-  const { data: evaluationId, error } = await supabase.rpc('submit_evaluation', {
+  const { error } = await supabase.rpc('submit_evaluation', {
     p_assignment_id: assignmentId,
     p_scores: scores,
     p_comment: comment,
@@ -45,10 +42,5 @@ export async function submitEvaluation(
     return { error: t.evaluate.failed };
   }
 
-  // PhoBERT chạy SAU khi đã trả trang cho sinh viên: AI chậm/lỗi không làm hỏng việc gửi phiếu.
-  // Lỗi thì phiếu thành 'failed', admin bấm "Phân tích lại" ở /admin.
-  if (typeof evaluationId === 'string' && process.env.PHOBERT_API_URL && process.env.SUPABASE_SECRET_KEY) {
-    after(() => analyzeEvaluation(evaluationId));
-  }
   redirect('/evaluate?sent=1');
 }

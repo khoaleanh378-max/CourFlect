@@ -4,6 +4,7 @@ import Header from '@/components/Header';
 import { createClient, getCurrentProfile } from '@/lib/supabase/server';
 import { fmt, plural } from '@/i18n/dictionaries';
 import { getDict } from '@/i18n/server';
+import { countReviewSentiment } from '@/lib/sentiment';
 import {
   createAssignment,
   createLecturer,
@@ -36,21 +37,20 @@ export default async function AdminPage({ searchParams }: Props) {
   if (profile.role !== 'admin') redirect('/');
 
   const supabase = await createClient();
-  const [profiles, lecturers, subjects, semesters, assignments, evaluations] = await Promise.all([
+  const [profiles, lecturers, subjects, semesters, assignments, evaluations, ai] = await Promise.all([
     supabase.from('profiles').select('id, email, role, lecturer_id').order('email'),
     supabase.from('lecturers').select('id, name').order('name'),
     supabase.from('subjects').select('id, code, name').order('code'),
     supabase.from('semesters').select('id, name, is_open').order('name'),
     supabase.from('teaching_assignments').select('id, lecturers(name), subjects(code), semesters(name)'),
     // Admin chỉ cần đếm số phiếu theo phân công, không xem ai viết (bảng phiếu không có user_id)
-    supabase.from('evaluations').select('assignment_id, status'),
+    supabase.from('evaluations').select('assignment_id'),
+    countReviewSentiment().catch(() => null), // thiếu SUPABASE_SECRET_KEY thì chỉ ẩn số liệu, trang vẫn chạy
   ]);
 
   const counts = new Map<string, number>();
-  const byStatus: Record<string, number> = { pending: 0, analyzed: 0, failed: 0 };
   (evaluations.data ?? []).forEach((e) => {
     counts.set(e.assignment_id, (counts.get(e.assignment_id) ?? 0) + 1);
-    byStatus[e.status] = (byStatus[e.status] ?? 0) + 1;
   });
   const [aiOk, aiFailed] = (sp.ai ?? '').split('-');
 
@@ -63,9 +63,7 @@ export default async function AdminPage({ searchParams }: Props) {
 
         <section className="panel-box">
           <h2>{t.admin.ai}</h2>
-          <p className="form-note">
-            {fmt(t.admin.aiStatus, { analyzed: byStatus.analyzed, pending: byStatus.pending, failed: byStatus.failed })}
-          </p>
+          {ai && <p className="form-note">{fmt(t.admin.aiStatus, ai)}</p>}
           {sp.ai && <p className="form-note" role="status">{fmt(t.admin.aiDone, { ok: aiOk ?? 0, failed: aiFailed ?? 0 })}</p>}
           <form action={reanalyzeSentiment} className="admin-row">
             <button className="btn" type="submit">{t.admin.aiRetry}</button>
