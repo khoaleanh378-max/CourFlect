@@ -1,0 +1,4 @@
+model/
+__pycache__/
+export_onnx.py
+HF_TOKEN
