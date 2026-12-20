@@ -1,6 +1,8 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { analyzeReview } from '@/lib/sentiment';
 import { createClient, getCurrentUser } from '@/lib/supabase/server';
 import { getDict } from '@/i18n/server';
 import type { Dict } from '@/i18n/dictionaries';
@@ -18,6 +20,38 @@ function dbMessage(t: Dict, error: { code?: string; message: string }, fallback:
   if (error.code === '23503') return t.errors.missingItem;
   console.error(error);
   return fallback;
+}
+
+export async function submitReview(_prev: ReviewState, formData: FormData): Promise<ReviewState> {
+  const parsed = reviewSchema.safeParse({
+    lecturerId: formData.get('lecturerId'),
+    rating: formData.get('rating'),
+    difficulty: formData.get('difficulty'),
+    wouldTakeAgain: formData.get('wouldTakeAgain') ?? '',
+    subjectId: formData.get('subjectId') ?? '',
+    tags: formData.getAll('tags').map(String),
+    comment: formData.get('comment') ?? '',
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message };
+
+  const user = await getCurrentUser();
+  if (!user) return { error: 'Sign in to review this lecturer.' };
+
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc('submit_review', {
+    p_lecturer: v.lecturerId,
+    p_rating: v.rating,
+    p_difficulty: v.difficulty,
+    p_would_take_again: v.wouldTakeAgain,
+    p_subject: v.subjectId,
+    p_comment: v.comment,
+    p_tags: v.tags,
+  });
+  if (error) return { error: dbMessage(error, 'Couldn’t save your review. Try again.') };
+
+  revalidatePath(`/lecturers/${v.lecturerId}`);
+  return { ok: true };
 }
 
 // value: 1 = up, -1 = down, 0 = remove vote

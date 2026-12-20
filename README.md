@@ -82,18 +82,3 @@ Update the Supabase packages: `npm install @supabase/supabase-js@latest @supabas
 ## Research and ethics
 
 Check your university's ethics requirements for collecting reviews about named staff before launch.
-## Giao diện theo Figma (bản 20/12/2026)
-
-| Trang | Đường dẫn | Ghi chú |
-|---|---|---|
-| Trang chủ | `/` | Figma 1 |
-| Đăng nhập | `/login` | Figma 2. Không có tự đăng ký; "Forgot password?" hướng dẫn liên hệ admin |
-| Tìm giảng viên | `/reflect` | Figma 3. Lọc theo môn (`?subject=MÃ`) và đặc điểm (`?tag=`) |
-| Trang giảng viên | `/lecturers/[id]` | Figma 4. Nút theo từng môn để bắt đầu đánh giá |
-| Đánh giá 2 bước | `/lecturers/[id]/reflect?subject=` | Figma 6 → 7. Bước 1 = phiếu tiêu chí (`submit_evaluation`, ẩn danh), bước 2 = nhận xét (`submit_review`) → PhoBERT chạy nền |
-| Trang cá nhân | `/me` | Figma 5. Việc cần đánh giá + hoạt động gần đây |
-| Trang quản trị | `/admin?tab=` | Figma 8. `moderation` (mặc định), `catalog`, `form`, `results` |
-
-Tỉ lệ: mọi kích thước viết theo px của Figma / 10 (rem). Đổi `--scale` đầu `src/app/globals.css` (mặc định 0.85) để phóng to/thu nhỏ cả trang.
-
-Tab "Review moderation" và nút phân tích PhoBERT cần `SUPABASE_SECRET_KEY` (chỉ ở server, trong `.env.local`).
