@@ -6,7 +6,10 @@ import { z } from 'zod';
 import { createClient, getCurrentProfile } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 
-// Thao tác quản trị
+// Thao tác quản trị. Quyền ghi thật sự do RLS (policy "admin write" dùng is_admin()) bảo vệ:
+// kể cả gọi thẳng các action này bằng tài khoản khác thì DB vẫn từ chối.
+// Kiểm tra role ở đây chỉ để báo lỗi sớm và rõ ràng.
+
 const uuid = z.string().uuid();
 
 async function adminClient() {

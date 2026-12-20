@@ -37,6 +37,8 @@ type Tab = (typeof TABS)[number];
 
 type Props = { searchParams: Promise<{ tab?: string; error?: string; ai?: string; q?: string }> };
 
+// Figma trang 8 "Admin’s Console": ảnh + nhãn Administrator + tên + email, "Workspace" gồm
+// menu trái 4 mục và khung nội dung bên phải. Mặc định mở "Review moderation".
 export default async function AdminPage({ searchParams }: Props) {
   const [sp, { t, locale }, profile, user] = await Promise.all([
     searchParams,
@@ -48,6 +50,7 @@ export default async function AdminPage({ searchParams }: Props) {
   if (profile.role !== 'admin') redirect('/');
 
   const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as Tab) : 'moderation';
+  // Từ khoá tìm kiếm: lọc phía server trong từng tab (giới hạn độ dài cho an toàn)
   const q = (sp.q ?? '').trim().slice(0, 80);
 
   return (
@@ -71,6 +74,7 @@ export default async function AdminPage({ searchParams }: Props) {
             ))}
           </nav>
           <section className="ws-panel">
+            {/* Thanh tìm kiếm: form GET bình thường → /admin?tab=…&q=… (không cần JavaScript) */}
             <form className="ws-search" role="search" action="/admin">
               <input type="hidden" name="tab" value={tab} />
               <input type="search" name="q" defaultValue={q} placeholder={t.console.search} aria-label={t.console.search} maxLength={80} />
