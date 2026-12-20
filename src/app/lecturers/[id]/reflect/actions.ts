@@ -116,3 +116,73 @@ export async function submitReview(_prev: FormState, formData: FormData): Promis
   revalidatePath('/me');
   redirect(`/lecturers/${v.lecturerId}?sent=1#reviews`);
 }
+
+// ---------- 3) GỘP: phiếu đánh giá (bước 1) + nhận xét (bước 2) trong 1 form ----------
+export type ReflectState = { error?: string; step?: 1 | 2 };
+
+export async function submitReflection(_prev: ReflectState, formData: FormData): Promise<ReflectState> {
+  const { t } = await getDict();
+
+  // Kiểm tra nhận xét trước để không ghi phiếu khi bước 2 còn sai
+  const parsed = reviewSchema(t).safeParse({
+    lecturerId: formData.get('lecturerId'),
+    subjectId: formData.get('subjectId') ?? '',
+    rating: formData.get('rating'),
+    difficulty: formData.get('difficulty'),
+    wouldTakeAgain: formData.get('wouldTakeAgain') ?? '',
+    tags: formData.getAll('tags').map(String),
+    comment: formData.get('comment') ?? '',
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0].message, step: 2 };
+
+  const user = await getCurrentUser();
+  if (!user) return { error: t.errors.signInToReview, step: 2 };
+
+  const v = parsed.data;
+  const supabase = await createClient();
+
+  // Bước 1: phiếu đánh giá ẩn danh (chỉ khi có assignmentId)
+  const assignmentId = String(formData.get('assignmentId') ?? '');
+  if (assignmentId) {
+    if (!uuid.safeParse(assignmentId).success) return { error: t.evaluate.invalid, step: 1 };
+
+    const scores: Record<string, number> = {};
+    for (const [key, value] of formData.entries()) {
+      if (key.startsWith('score_')) scores[key.slice(6)] = Number(value);
+    }
+
+    const { error } = await supabase.rpc('submit_evaluation', {
+      p_assignment_id: assignmentId,
+      p_scores: scores,
+      p_comment: '',
+    });
+    // "đã đánh giá" = đã nộp phiếu trước đó, bỏ qua để vẫn lưu được nhận xét
+    if (error && !error.message.includes('đã đánh giá')) {
+      if (error.code === '42501') return { error: t.evaluate.notStudent, step: 1 };
+      if (error.message.includes('Học kỳ')) return { error: t.evaluate.closed, step: 1 };
+      if (error.message.includes('không hợp lệ')) return { error: t.evaluate.invalid, step: 1 };
+      console.error(error);
+      return { error: t.evaluate.failed, step: 1 };
+    }
+  }
+
+  // Bước 2: nhận xét
+  const { data: reviewId, error } = await supabase.rpc('submit_review', {
+    p_lecturer: v.lecturerId,
+    p_rating: v.rating,
+    p_difficulty: v.difficulty,
+    p_would_take_again: v.wouldTakeAgain,
+    p_subject: v.subjectId,
+    p_comment: v.comment,
+    p_tags: v.tags,
+  });
+  if (error) return { error: reviewError(t, error), step: 2 };
+
+  if (typeof reviewId === 'string' && process.env.PHOBERT_API_URL) {
+    after(() => analyzeReview(reviewId));
+  }
+
+  revalidatePath(`/lecturers/${v.lecturerId}`);
+  revalidatePath('/me');
+  redirect(`/lecturers/${v.lecturerId}?sent=1#reviews`);
+}
