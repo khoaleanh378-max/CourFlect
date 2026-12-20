@@ -1,0 +1,469 @@
+// src/app/admin/page.tsx
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import Header from '@/components/Header';
+import ConsoleTop from '@/components/ConsoleTop';
+import ConfirmButton from '@/components/ConfirmButton';
+import { createClient, getCurrentProfile, getCurrentUser } from '@/lib/supabase/server';
+import { getModerationData, getSentimentByLecturer, hit, type ModReview } from '@/lib/moderation';
+import { countReviewSentiment } from '@/lib/sentiment';
+import { accountName } from '@/lib/format';
+import { timeAgo } from '@/lib/time';
+import { fmt, plural, type Dict, type Locale } from '@/i18n/dictionaries';
+import { getDict } from '@/i18n/server';
+import {
+  addCriterion,
+  createAssignment,
+  createLecturer,
+  createSemester,
+  createSubject,
+  deleteReview,
+  keepReview,
+  reanalyzeSentiment,
+  setMinEvaluations,
+  toggleCriterion,
+  toggleSemester,
+  updateRole,
+} from './actions';
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDict();
+  return { title: t.console.admin };
+}
+
+const TABS = ['moderation', 'catalog', 'form', 'results'] as const;
+type Tab = (typeof TABS)[number];
+
+type Props = { searchParams: Promise<{ tab?: string; error?: string; ai?: string; q?: string }> };
+
+export default async function AdminPage({ searchParams }: Props) {
+  const [sp, { t, locale }, profile, user] = await Promise.all([
+    searchParams,
+    getDict(),
+    getCurrentProfile(),
+    getCurrentUser(),
+  ]);
+  if (!user || !profile) redirect('/login?next=/admin');
+  if (profile.role !== 'admin') redirect('/');
+
+  const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as Tab) : 'moderation';
+  const q = (sp.q ?? '').trim().slice(0, 80);
+
+  return (
+    <div className="page">
+      <Header variant="console" subtitle={t.console.admin} />
+      <main className="console">
+        <ConsoleTop
+          name={profile.full_name || accountName(user)}
+          email={user.email ?? ''}
+          badge={t.console.administrator}
+          t={t}
+        />
+
+        <h2 className="console-h">{t.console.workspace}</h2>
+        <div className="workspace">
+          <nav className="ws-tabs" aria-label={t.console.workspace}>
+            {TABS.map((x) => (
+              <Link key={x} href={`/admin?tab=${x}`} aria-current={tab === x ? 'page' : undefined}>
+                {t.console.tabs[x]}
+              </Link>
+            ))}
+          </nav>
+          <section className="ws-panel">
+            <form className="ws-search" role="search" action="/admin">
+              <input type="hidden" name="tab" value={tab} />
+              <input type="search" name="q" defaultValue={q} placeholder={t.console.search} aria-label={t.console.search} maxLength={80} />
+              <button className="pill-btn small" type="submit">{t.console.searchBtn}</button>
+              {q && <Link href={`/admin?tab=${tab}`} className="link-btn">{t.console.clear}</Link>}
+            </form>
+            {q && <p className="form-note" role="status">{fmt(t.console.found, { q })}</p>}
+            {sp.error && <p className="form-error" role="alert">{sp.error.slice(0, 300)}</p>}
+            {tab === 'moderation' && <Moderation t={t} locale={locale} ai={sp.ai} q={q} />}
+            {tab === 'catalog' && <Catalog t={t} q={q} />}
+            {tab === 'form' && <FormTab t={t} q={q} />}
+            {tab === 'results' && <Results t={t} q={q} />}
+          </section>
+        </div>
+      </main>
+    </div>
+  );
+}
+
+const TabInput = ({ tab }: { tab: Tab }) => <input type="hidden" name="tab" value={tab} />;
+
+// ---------------- Review moderation ----------------
+async function Moderation({ t, locale, ai, q }: { t: Dict; locale: Locale; ai?: string; q: string }) {
+  // Cần SUPABASE_SECRET_KEY (server-only). Thiếu thì báo rõ, các tab khác vẫn chạy.
+  const [data, counts] = await Promise.all([
+    getModerationData(q).catch(() => null),
+    countReviewSentiment().catch(() => null),
+  ]);
+  const [aiOk, aiFailed] = (ai ?? '').split('-');
+
+  return (
+    <>
+      <div className="ws-block">
+        <h3>{t.admin.ai}</h3>
+        {counts && <p className="form-note">{fmt(t.admin.aiStatus, counts)}</p>}
+        {ai && <p className="form-note" role="status">{fmt(t.admin.aiDone, { ok: aiOk ?? 0, failed: aiFailed ?? 0 })}</p>}
+        <form action={reanalyzeSentiment}>
+          <button className="pill-btn small" type="submit">{t.admin.aiRetry}</button>
+        </form>
+      </div>
+
+      {!data ? (
+        <p className="form-error">{t.mod.needsKey}</p>
+      ) : (
+        <>
+          <div className="ws-block">
+            <h3>{t.mod.reported}</h3>
+            {data.reported.length === 0 ? (
+              <p className="empty">{q ? fmt(t.console.noMatch, { q }) : t.mod.noReports}</p>
+            ) : (
+              <ul className="mod-list">
+                {data.reported.map((r) => <ModItem key={r.id} r={r} t={t} locale={locale} reported />)}
+              </ul>
+            )}
+          </div>
+          <div className="ws-block">
+            <h3>{t.mod.latest}</h3>
+            {data.latest.length === 0 ? (
+              <p className="empty">{q ? fmt(t.console.noMatch, { q }) : t.mod.noReviews}</p>
+            ) : (
+              <ul className="mod-list">
+                {data.latest.map((r) => <ModItem key={r.id} r={r} t={t} locale={locale} />)}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function ModItem({ r, t, locale, reported = false }: { r: ModReview; t: Dict; locale: Locale; reported?: boolean }) {
+  const mood = !r.comment ? 'none' : r.sentiment ?? 'pending';
+  return (
+    <li className="mod-item">
+      <div className="mod-head">
+        <span className="mod-rate">{Number(r.rating).toFixed(1)} ★</span>
+        <Link href={`/lecturers/${r.lecturer_id}#review-${r.id}`}>{fmt(t.mod.on, { name: r.lecturer })}</Link>
+        <span className={`mood mood-${mood}`}>{t.mod.sentiment[mood]}</span>
+        {r.reports > 0 && <span className="mod-reports">⚑ {plural(t.mod.reports, r.reports)}</span>}
+        <time dateTime={r.created_at}>{timeAgo(r.created_at, locale)}</time>
+      </div>
+      {/* Bình luận là DỮ LIỆU người dùng: React tự escape, không render HTML */}
+      <p className={r.comment ? '' : 'muted'}>{r.comment ?? t.card.noComment}</p>
+      <div className="mod-actions">
+        {reported && (
+          <form action={keepReview}>
+            <TabInput tab="moderation" />
+            <input type="hidden" name="id" value={r.id} />
+            <button className="link-btn" type="submit">{t.mod.keep}</button>
+          </form>
+        )}
+        <form action={deleteReview}>
+          <TabInput tab="moderation" />
+          <input type="hidden" name="id" value={r.id} />
+          <ConfirmButton className="link-btn danger" message={t.mod.removeConfirm}>{t.mod.remove}</ConfirmButton>
+        </form>
+      </div>
+    </li>
+  );
+}
+
+// ---------------- Lecturers & courses ----------------
+type ProfileRow = { id: string; email: string | null; role: string | null; lecturer_id: string | null };
+type AssignmentRow = {
+  id: string;
+  lecturers: { name: string } | null;
+  subjects: { code: string } | null;
+  semesters: { name: string } | null;
+};
+
+async function Catalog({ t, q }: { t: Dict; q: string }) {
+  const supabase = await createClient();
+  const [profiles, lecturers, subjects, semesters, assignments, evaluations] = await Promise.all([
+    supabase.from('profiles').select('id, email, role, lecturer_id').order('email'),
+    supabase.from('lecturers').select('id, name').order('name'),
+    supabase.from('subjects').select('id, code, name').order('code'),
+    supabase.from('semesters').select('id, name, is_open').order('name'),
+    supabase.from('teaching_assignments').select('id, lecturers(name), subjects(code), semesters(name)'),
+    // Chỉ đếm số phiếu theo phân công; bảng phiếu không có user_id
+    supabase.from('evaluations').select('assignment_id'),
+  ]);
+  const counts = new Map<string, number>();
+  (evaluations.data ?? []).forEach((e) => counts.set(e.assignment_id, (counts.get(e.assignment_id) ?? 0) + 1));
+  // Lọc theo từ khoá (danh sách để chọn trong <select> vẫn đầy đủ)
+  const lecName = new Map((lecturers.data ?? []).map((l) => [l.id as string, l.name as string]));
+  const shownProfiles = ((profiles.data ?? []) as ProfileRow[]).filter((p) =>
+    hit(q, p.email, p.role, p.lecturer_id ? lecName.get(p.lecturer_id) : null),
+  );
+  const shownSemesters = (semesters.data ?? []).filter((s) => hit(q, s.name));
+  const shownLecturers = (lecturers.data ?? []).filter((l) => hit(q, l.name));
+  const shownSubjects = (subjects.data ?? []).filter((s) => hit(q, s.code, s.name));
+  const shownAssignments = ((assignments.data ?? []) as unknown as AssignmentRow[]).filter((a) =>
+    hit(q, a.lecturers?.name, a.subjects?.code, a.semesters?.name),
+  );
+
+  return (
+    <>
+      <div className="ws-block">
+        <h3>{t.admin.users}</h3>
+        <p className="form-note">{t.admin.accountsHelp}</p>
+        {shownProfiles.map((p) => (
+          <form key={p.id} action={updateRole} className="admin-row">
+            <TabInput tab="catalog" />
+            <input type="hidden" name="id" value={p.id} />
+            <span className="admin-email">{p.email}</span>
+            <select name="role" defaultValue={p.role ?? ''} aria-label={t.admin.users}>
+              <option value="">{t.admin.noRole}</option>
+              <option value="student">{t.admin.student}</option>
+              <option value="lecturer">{t.admin.lecturer}</option>
+              <option value="admin">{t.admin.admin}</option>
+            </select>
+            <select name="lecturer_id" defaultValue={p.lecturer_id ?? ''} aria-label={t.admin.linkLecturer}>
+              <option value="">{t.admin.linkLecturer}</option>
+              {lecturers.data?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+            <button className="pill-btn small" type="submit">{t.admin.save}</button>
+          </form>
+        ))}
+      </div>
+
+      <div className="ws-block">
+        <h3>{t.admin.semesters}</h3>
+        {shownSemesters.map((s) => (
+          <form key={s.id} action={toggleSemester} className="admin-row">
+            <TabInput tab="catalog" />
+            <input type="hidden" name="id" value={s.id} />
+            <input type="hidden" name="is_open" value={String(s.is_open)} />
+            <span className="admin-email">{s.name}</span>
+            <span>{s.is_open ? `● ${t.admin.open}` : `○ ${t.admin.closed}`}</span>
+            <button className="link-btn" type="submit">{s.is_open ? t.admin.doClose : t.admin.doOpen}</button>
+          </form>
+        ))}
+        <form action={createSemester} className="admin-row">
+          <TabInput tab="catalog" />
+          <input name="name" required maxLength={60} placeholder={t.admin.semesterName} aria-label={t.admin.semesterName} />
+          <button className="pill-btn small" type="submit">{t.admin.addSemester}</button>
+        </form>
+      </div>
+
+      <div className="ws-block">
+        <h3>{t.admin.lecturers}</h3>
+        <p className="form-note">{shownLecturers.map((l) => l.name).join(' · ')}</p>
+        <form action={createLecturer} className="admin-row">
+          <TabInput tab="catalog" />
+          <input name="name" required maxLength={100} placeholder={t.admin.lecturerName} aria-label={t.admin.lecturerName} />
+          <select name="gender" defaultValue="other" aria-label="Gender">
+            <option value="male">{t.admin.genderMale}</option>
+            <option value="female">{t.admin.genderFemale}</option>
+            <option value="other">{t.admin.genderOther}</option>
+          </select>
+          <input name="department" maxLength={100} placeholder={t.admin.department} aria-label={t.admin.department} />
+          <button className="pill-btn small" type="submit">{t.admin.addLecturer}</button>
+        </form>
+      </div>
+
+      <div className="ws-block">
+        <h3>{t.admin.subjects}</h3>
+        <p className="form-note">{shownSubjects.map((s) => `${s.code} ${s.name}`).join(' · ')}</p>
+        <form action={createSubject} className="admin-row">
+          <TabInput tab="catalog" />
+          <input name="code" required maxLength={20} placeholder={t.admin.subjectCode} aria-label={t.admin.subjectCode} />
+          <input name="name" required maxLength={120} placeholder={t.admin.subjectName} aria-label={t.admin.subjectName} />
+          <button className="pill-btn small" type="submit">{t.admin.addSubject}</button>
+        </form>
+      </div>
+
+      <div className="ws-block">
+        <h3>{t.admin.assignments}</h3>
+        {shownAssignments.length === 0 ? (
+          <p className="empty">{q ? fmt(t.console.noMatch, { q }) : t.admin.noAssignments}</p>
+        ) : (
+          <ul className="admin-list">
+            {shownAssignments.map((a) => (
+              <li key={a.id}>
+                {a.lecturers?.name} · {a.subjects?.code} · {a.semesters?.name} ·{' '}
+                <span className="muted">{plural(t.admin.evaluations, counts.get(a.id) ?? 0)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form action={createAssignment} className="admin-row">
+          <TabInput tab="catalog" />
+          <select name="lecturer_id" required aria-label={t.admin.lecturers}>
+            {lecturers.data?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+          </select>
+          <select name="subject_id" required aria-label={t.admin.subjects}>
+            {subjects.data?.map((s) => <option key={s.id} value={s.id}>{s.code} {s.name}</option>)}
+          </select>
+          <select name="semester_id" required aria-label={t.admin.semesters}>
+            {semesters.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </select>
+          <button className="pill-btn small" type="submit">{t.admin.addAssignment}</button>
+        </form>
+      </div>
+    </>
+  );
+}
+
+// ---------------- Evaluation form ----------------
+type CritRow = { id: string; content: string; sort_order: number; is_active: boolean };
+
+async function FormTab({ t, q }: { t: Dict; q: string }) {
+  const supabase = await createClient();
+  const [{ data: groups }, { data: setting }] = await Promise.all([
+    supabase.from('criteria_groups').select('id, name, sort_order, criteria(id, content, sort_order, is_active)').order('sort_order'),
+    supabase.from('app_settings').select('value').eq('key', 'min_evaluations_to_show').maybeSingle(),
+  ]);
+  const list = (groups ?? []) as { id: string; name: string; criteria: CritRow[] }[];
+  let n = 0;
+
+  return (
+    <>
+      <p className="form-note">{t.formAdmin.help}</p>
+      <form action={setMinEvaluations} className="admin-row">
+        <TabInput tab="form" />
+        <label htmlFor="min-eval">{t.formAdmin.min}</label>
+        <input id="min-eval" name="value" type="number" min={1} max={100} defaultValue={setting?.value ?? '5'} className="num-field" />
+        <button className="pill-btn small" type="submit">{t.formAdmin.saveMin}</button>
+      </form>
+
+      {list.filter((g) => g.criteria.some((c) => hit(q, c.content, g.name))).map((g) => (
+        <div key={g.id} className="ws-block">
+          <h3>{g.name}</h3>
+          <ul className="crit-admin">
+            {[...g.criteria].sort((a, b) => a.sort_order - b.sort_order).map((c) => {
+              if (c.is_active) n += 1;
+              return (
+                // Số thứ tự vẫn đếm đủ, chỉ ẩn dòng không khớp từ khoá
+                !hit(q, c.content, g.name) ? null : (
+                <li key={c.id} className={c.is_active ? '' : 'muted'}>
+                  <span className="crit-no">{c.is_active ? String(n).padStart(2, '0') : '—'}</span>
+                  <span className="crit-text">{c.content}</span>
+                  <form action={toggleCriterion}>
+                    <TabInput tab="form" />
+                    <input type="hidden" name="id" value={c.id} />
+                    <input type="hidden" name="is_active" value={String(c.is_active)} />
+                    <button className="link-btn" type="submit">
+                      {c.is_active ? `${t.formAdmin.inUse} · ${t.formAdmin.hide}` : `${t.formAdmin.hidden} · ${t.formAdmin.use}`}
+                    </button>
+                  </form>
+                </li>
+                )
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+
+      <form action={addCriterion} className="admin-row">
+        <TabInput tab="form" />
+        <select name="group_id" required aria-label={t.results.group}>
+          {list.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+        </select>
+        <input name="content" required maxLength={300} placeholder={t.formAdmin.content} aria-label={t.formAdmin.content} />
+        <button className="pill-btn small" type="submit">{t.formAdmin.add}</button>
+      </form>
+    </>
+  );
+}
+
+// ---------------- Evaluation results ----------------
+type ResultRow = { avg_score: number | string; evaluation_count: number };
+
+async function Results({ t, q }: { t: Dict; q: string }) {
+  const supabase = await createClient();
+  const [{ data: assignments }, { data: setting }, { data: evaluations }, sentiment] = await Promise.all([
+    supabase.from('teaching_assignments').select('id, lecturers(name), subjects(code), semesters(name)'),
+    supabase.from('app_settings').select('value').eq('key', 'min_evaluations_to_show').maybeSingle(),
+    supabase.from('evaluations').select('assignment_id'),
+    getSentimentByLecturer().catch(() => null),
+  ]);
+  const min = Number(setting?.value ?? 5) || 5;
+  const counts = new Map<string, number>();
+  (evaluations ?? []).forEach((e) => counts.set(e.assignment_id, (counts.get(e.assignment_id) ?? 0) + 1));
+
+  const rows = await Promise.all(
+    ((assignments ?? []) as unknown as AssignmentRow[])
+      .filter((a) => hit(q, a.lecturers?.name, a.subjects?.code, a.semesters?.name))
+      .map(async (a) => {
+      // Hàm SQL tự trả rỗng khi chưa đủ số phiếu tối thiểu
+      const { data } = await supabase.rpc('get_assignment_results', { p_assignment_id: a.id });
+      const r = (data ?? []) as ResultRow[];
+      const avg = r.length ? r.reduce((s, x) => s + Number(x.avg_score), 0) / r.length : null;
+      return { a, count: counts.get(a.id) ?? 0, avg };
+    }),
+  );
+
+  return (
+    <>
+      <p className="form-note">{t.resultsAdmin.help}</p>
+      <table className="data-table">
+        <thead>
+          <tr>
+            <th>{t.resultsAdmin.assignment}</th>
+            <th className="num">{t.resultsAdmin.forms}</th>
+            <th className="num">{t.resultsAdmin.average}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(({ a, count, avg }) => (
+            <tr key={a.id}>
+              <td>{a.lecturers?.name} · {a.subjects?.code} · <span className="muted">{a.semesters?.name}</span></td>
+              <td className="num">{count}</td>
+              <td className="num">
+                {avg != null ? (
+                  <span className="bar-cell">
+                    <span className="bar" style={{ width: `${(avg / 5) * 100}%` }} />
+                    {avg.toFixed(2)}
+                  </span>
+                ) : (
+                  <span className="muted">{fmt(t.resultsAdmin.hidden, { min })}</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {sentiment && sentiment.length > 0 && (
+        <div className="ws-block">
+          <h3>{t.resultsAdmin.sentiment}</h3>
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{t.resultsAdmin.lecturer}</th>
+                <th className="num">{t.mod.sentiment.positive}</th>
+                <th className="num">{t.mod.sentiment.neutral}</th>
+                <th className="num">{t.mod.sentiment.negative}</th>
+                <th className="mood-bar-h" aria-hidden="true" />
+              </tr>
+            </thead>
+            <tbody>
+              {sentiment.filter((s) => hit(q, s.name)).map((s) => (
+                <tr key={s.name}>
+                  <td>{s.name}</td>
+                  <td className="num">{s.positive}</td>
+                  <td className="num">{s.neutral}</td>
+                  <td className="num">{s.negative}</td>
+                  <td>
+                    {/* Thanh tỉ lệ đơn giản bằng CSS (chưa dùng Recharts) */}
+                    <span className="mood-bar" aria-hidden="true">
+                      <span className="mood-positive" style={{ flex: s.positive }} />
+                      <span className="mood-neutral" style={{ flex: s.neutral }} />
+                      <span className="mood-negative" style={{ flex: s.negative }} />
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>
+  );
+}

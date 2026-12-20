@@ -28,3 +28,26 @@ export const getCurrentUser = cache(async () => {
   const { data } = await supabase.auth.getUser();
   return data.user;
 });
+
+export type Role = 'student' | 'lecturer' | 'admin';
+export type Profile = {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  role: Role | null; // null = chưa được admin cấp quyền
+  lecturer_id: string | null;
+};
+
+// Hồ sơ + vai trò của người đang đăng nhập (bảng profiles, RLS chỉ cho đọc hồ sơ của chính mình).
+// Dùng chung trong 1 request cho Header và trang, nên chỉ truy vấn 1 lần.
+export const getCurrentProfile = cache(async (): Promise<Profile | null> => {
+  const user = await getCurrentUser();
+  if (!user) return null;
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from('profiles')
+    .select('id, email, full_name, role, lecturer_id')
+    .eq('id', user.id)
+    .maybeSingle();
+  return (data as Profile | null) ?? null;
+});

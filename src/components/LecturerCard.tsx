@@ -1,22 +1,29 @@
 import Link from 'next/link';
 import type { Lecturer } from '@/lib/types';
-import Stars from './Stars';
+import type { Dict } from '@/i18n/dictionaries';
+import { fmt, plural } from '@/i18n/dictionaries';
 import LecturerPhoto from './LecturerPhoto';
+import { ChatIcon, StarIcon, TriangleIcon } from './Icons';
 
-export default function LecturerCard({ lecturer }: { lecturer: Lecturer }) {
+// Figma page 2: major + name on the left, portrait + rating on the right, review count bottom-left.
+export default function LecturerCard({ lecturer, t }: { lecturer: Lecturer; t: Dict }) {
   return (
-    <Link href={`/lecturers/${lecturer.id}`} className="lecturer-card">
-      <LecturerPhoto lecturer={lecturer} />
-      <div className="lecturer-card-body">
+    <Link href={`/lecturers/${lecturer.id}`} className="lcard">
+      <div className="lcard-text">
+        <p className="lcard-major">{lecturer.department ?? '\u00A0'}</p>
         <h3>{lecturer.name}</h3>
-        <Stars rating={lecturer.avg_rating} size="sm" />
-        {lecturer.tags.length > 0 && (
-          <p className="card-tags">{lecturer.tags.map((t) => t.name).join(', ')}</p>
-        )}
-        {lecturer.subjects.length > 0 && (
-          <p className="card-subjects">{lecturer.subjects.map((s) => s.code).join(', ')}</p>
-        )}
       </div>
+
+      <div className="lcard-photo">
+        <LecturerPhoto lecturer={lecturer} alt={fmt(t.lecturer.photoAlt, { name: lecturer.name })} />
+        <p className="lcard-rating">
+          {lecturer.avg_rating != null ? lecturer.avg_rating.toFixed(1) : '–'} <StarIcon />
+        </p>
+      </div>
+
+      <p className="lcard-meta" aria-label={plural(t.card.reviewsAria, lecturer.review_count)}>
+        <TriangleIcon /> <span>{lecturer.review_count}</span> <ChatIcon />
+      </p>
     </Link>
   );
 }

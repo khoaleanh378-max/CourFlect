@@ -1,23 +1,37 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import MirrorEffects from '@/components/MirrorEffects';
+import { I18nProvider } from '@/i18n/client';
+import { getDict, getTheme } from '@/i18n/server';
 
-export const metadata: Metadata = {
-  title: { default: 'CouRflect', template: '%s | CouRflect' },
-  description: 'Review and reflect on the lecturers who taught you.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDict();
+  return {
+    title: { default: 'CouRflect', template: '%s | CouRflect' },
+    description: t.meta.description,
+  };
+}
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const [{ locale, t }, theme] = await Promise.all([getDict(), getTheme()]);
+
   return (
-    <html lang="en">
+    // data-theme is only set when the user chose a theme; otherwise CSS follows the system setting.
+    <html lang={locale} data-theme={theme === 'system' ? undefined : theme} suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;700&display=swap&subset=latin,latin-ext,vietnamese"
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body>
+        <I18nProvider locale={locale} dict={t}>
+          <MirrorEffects />
+          {children}
+        </I18nProvider>
+      </body>
     </html>
   );
 }

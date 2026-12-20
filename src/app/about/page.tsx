@@ -1,24 +1,23 @@
 import type { Metadata } from 'next';
 import Header from '@/components/Header';
+import { getDict } from '@/i18n/server';
 
-export const metadata: Metadata = { title: 'About' };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getDict();
+  return { title: t.nav.about };
+}
 
-export default function About() {
+export default async function About() {
+  const { t } = await getDict();
   return (
-    <>
-      <Header />
+    <div className="page">
+      <Header variant="home" />
       <main className="page-message">
-        <h1>About CouRflect</h1>
-        <p>
-          CouRflect is a research project that lets students review and reflect on the lecturers
-          they have learned from.
-        </p>
-        {/* Replace with your project's aim, ethics notes, and contact details. */}
-        <p>
-          Reviews are anonymous and tied to a verified student account, with one review per
-          lecturer.
-        </p>
+        <h1>{t.about.title}</h1>
+        {/* Replace with your project's aim, ethics notes and contact details (in en.about / vi.about). */}
+        <p>{t.about.p1}</p>
+        <p>{t.about.p2}</p>
       </main>
-    </>
+    </div>
   );
 }
