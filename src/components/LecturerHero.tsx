@@ -4,7 +4,7 @@ import type { Dict } from '@/i18n/dictionaries';
 import { fmt, tagLabel } from '@/i18n/dictionaries';
 import Stars from './Stars';
 import LecturerPhoto from './LecturerPhoto';
-import { ArrowLeftIcon } from './Icons';
+import BackLink from './BackLink';
 
 // Figma page 3, top part. Each piece sits in a named grid area (see .lecturer-grid in globals.css).
 export function LecturerTop({ lecturer, t }: { lecturer: Lecturer; t: Dict }) {
@@ -14,7 +14,7 @@ export function LecturerTop({ lecturer, t }: { lecturer: Lecturer; t: Dict }) {
       : fmt(t.lecturer.ratedOutOf, { rating: lecturer.avg_rating });
   return (
     <section className="l-top">
-      <Link href="/reflect" className="back-link"><ArrowLeftIcon /> {t.nav.back}</Link>
+      <BackLink href="/reflect" label={t.nav.back} />
       <div className="l-title">
         <h1>{lecturer.name}</h1>
         <Stars rating={lecturer.avg_rating} label={label} size="lg" />
@@ -51,7 +51,7 @@ export function SubjectsBox({ lecturer, t }: { lecturer: Lecturer; t: Dict }) {
       {lecturer.subjects.length > 0 ? (
         <ul>
           {lecturer.subjects.map((s) => (
-            <li key={s.id}>{s.code} {s.name}</li>
+            <li key={s.id} title={s.code}>{s.name}</li>
           ))}
         </ul>
       ) : (

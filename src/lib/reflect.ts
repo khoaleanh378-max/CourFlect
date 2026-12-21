@@ -123,7 +123,7 @@ export async function getConsoleData() {
             id: d.id as string,
             lecturerId: a.lecturer_id,
             name: a.lecturers?.name ?? '?',
-            subject: a.subjects?.code ?? '',
+            subject: a.subjects?.name ?? '',
           }]
         : [];
     }),

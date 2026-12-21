@@ -190,7 +190,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pill-btn:hover:not(:disabled) { filter: brightness(0.95); }
 .link-btn { padding: 0; border: 0; background: none; text-decoration: underline; cursor: pointer; font-size: 1.9rem; }
 .link-btn.danger { color: var(--danger); }
-.back-link { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 3rem; text-decoration: none; }
+.back-link { display: inline-flex; align-items: center; gap: 0.6rem; justify-self: start; align-self: start; width: max-content; font-size: 3rem; text-decoration: none; }
+.flow > .back-link, .reflect > .back-link { margin-top: 1rem; }
+.reflect > .back-link { margin-bottom: 1.6rem; }
 .back-link svg { width: 1em; height: 1em; }
 
 input:not([type='radio']):not([type='checkbox']):not([type='hidden']), select, textarea {

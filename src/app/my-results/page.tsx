@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import Header from '@/components/Header';
+import BackLink from '@/components/BackLink';
 import { createClient, getCurrentProfile } from '@/lib/supabase/server';
 import { fmt, plural } from '@/i18n/dictionaries';
 import { getDict } from '@/i18n/server';
@@ -44,6 +45,7 @@ export default async function MyResults() {
     <div className="page">
       <Header />
       <main className="page-message page-wide">
+        <BackLink href="/me" label={t.nav.back} />
         <h1>{t.results.title}</h1>
         {!profile.lecturer_id && <p className="form-error">{t.results.notLinked}</p>}
         {profile.lecturer_id && results.length === 0 && <p className="empty">{t.results.none}</p>}
@@ -55,7 +57,7 @@ export default async function MyResults() {
           return (
             <section key={a.id} className="panel-box">
               <h2>
-                {a.subjects?.code} {a.subjects?.name} · {a.semesters?.name}
+                {a.subjects?.name} · {a.semesters?.name}
               </h2>
               {error && <p className="form-error">{error.message}</p>}
               {!error && rows.length === 0 && <p className="form-note">{fmt(t.results.hidden, { min })}</p>}

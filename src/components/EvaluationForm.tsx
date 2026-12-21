@@ -85,7 +85,6 @@ export default function EvaluationForm({
 
       {left > 0 && <p className="form-note flow-hint">{fmt(t.flow.missing, { n: total, left })}</p>}
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
-      <p className="form-note flow-hint">🔒 {t.evaluate.anonymous}</p>
       <div className="flow-actions in-form">
         <Link href={skipHref} className="pill-btn ghost">{t.flow.skip}</Link>
         <button type="submit" className="pill-btn white" disabled={pending || left > 0}>

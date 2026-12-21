@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Header from '@/components/Header';
+import BackLink from '@/components/BackLink';
 import LecturerCard from '@/components/LecturerCard';
 import { ChevronIcon, FilterIcon, SearchIcon } from '@/components/Icons';
 import { getSubjects, getTags, listLecturers, PAGE_SIZE } from '@/lib/data';
@@ -47,6 +48,7 @@ export default async function Reflect({ searchParams }: Props) {
     <div className="page">
       <Header />
       <main className="reflect">
+        <BackLink href="/" label={t.nav.back} />
         <form className="search-pill" role="search" action="/reflect">
           <button type="submit" className="pill-icon" aria-label={t.reflect.searchButton}>
             <SearchIcon />

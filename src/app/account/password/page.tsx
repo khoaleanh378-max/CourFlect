@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import Header from '@/components/Header';
+import BackLink from '@/components/BackLink';
 import PasswordForm from '@/components/PasswordForm';
 import { getCurrentUser } from '@/lib/supabase/server';
 import { safeNext } from '@/lib/format';
@@ -24,10 +25,11 @@ export default async function PasswordPage({ searchParams }: Props) {
     <div className="page">
       <Header />
       <main className="auth">
+        <BackLink href={safeNext(sp.next)} label={t.nav.back} />
         <h1>{t.password.title}</h1>
         {sp.first && <p className="form-note" role="status">{t.password.first}</p>}
         <PasswordForm email={user.email ?? ''} />
-        <p className="form-note"><Link href={safeNext(sp.next)}>{sp.first ? t.password.later : t.password.back}</Link></p>
+        {sp.first && <p className="form-note"><Link href={safeNext(sp.next)}>{t.password.later}</Link></p>}
       </main>
     </div>
   );

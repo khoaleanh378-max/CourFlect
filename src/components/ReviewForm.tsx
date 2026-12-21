@@ -86,7 +86,6 @@ export default function ReviewForm({
       </div>
 
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
-      <p className="form-note">🔒 {t.form.note}</p>
 
       <div className="flow-actions">
         <button type="submit" className="pill-btn white" disabled={pending || !rating || !difficulty}>
