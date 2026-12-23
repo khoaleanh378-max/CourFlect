@@ -27,10 +27,13 @@ export async function signIn(_prev: AuthState, formData: FormData): Promise<Auth
   if (!parsed.success) return { error: parsed.error.issues[0].message };
 
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword(parsed.data);
+  const { data, error } = await supabase.auth.signInWithPassword(parsed.data);
   if (error) return { error: t.auth.badCredentials };
 
-  const next = safeNext(String(formData.get('next') ?? '/'));
+  // Admin đăng nhập xong luôn vào Dashboard (tab mặc định của /admin); vai trò khác quay lại trang đang xem.
+  // Đọc role lỗi thì vẫn cho vào như thường, trang /admin tự kiểm tra quyền lại.
+  const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
+  const next = profile?.role === 'admin' ? '/admin' : safeNext(String(formData.get('next') ?? '/'));
   // Còn dùng mật khẩu mặc định thì mời đổi trước (có thể bỏ qua)
   if (parsed.data.password === DEFAULT_PASSWORD) {
     redirect(`/account/password?first=1&next=${encodeURIComponent(next)}`);
