@@ -33,13 +33,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.console.admin };
 }
 
-const TABS = ['moderation', 'catalog', 'form', 'results', 'dashboard'] as const;
+const TABS = ['dashboard', 'moderation', 'catalog', 'form', 'results'] as const;
 type Tab = (typeof TABS)[number];
 
 type Props = { searchParams: Promise<{ tab?: string; error?: string; ai?: string; q?: string }> };
 
 // Figma trang 8 "Admin’s Console": ảnh + nhãn Administrator + tên + email, "Workspace" gồm
-// menu trái 4 mục và khung nội dung bên phải. Mặc định mở "Review moderation".
+// menu trái 5 mục và khung nội dung bên phải. Mặc định mở Dashboard (cả khi admin vừa đăng nhập).
 export default async function AdminPage({ searchParams }: Props) {
   const [sp, { t, locale }, profile, user] = await Promise.all([
     searchParams,
@@ -50,7 +50,7 @@ export default async function AdminPage({ searchParams }: Props) {
   if (!user || !profile) redirect('/login?next=/admin');
   if (profile.role !== 'admin') redirect('/');
 
-  const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as Tab) : 'moderation';
+  const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as Tab) : 'dashboard';
   // Từ khoá tìm kiếm: lọc phía server trong từng tab (giới hạn độ dài cho an toàn)
   const q = (sp.q ?? '').trim().slice(0, 80);
 
