@@ -84,6 +84,7 @@ export async function getSentimentByLecturer() {
   const nameOf = new Map((names ?? []).map((l) => [l.id as string, l.name as string]));
   return (data ?? [])
     .map((r) => ({
+      id: r.lecturer_id as string,
       name: nameOf.get(r.lecturer_id as string) ?? '?',
       positive: Number(r.positive),
       neutral: Number(r.neutral),

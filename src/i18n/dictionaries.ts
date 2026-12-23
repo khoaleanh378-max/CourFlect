@@ -301,6 +301,7 @@ export const en = {
       catalog: 'Lecturers & courses',
       form: 'Evaluation form',
       results: 'Evaluation results',
+      dashboard: 'Dashboard',
     },
   },
   mod: {
@@ -341,6 +342,16 @@ export const en = {
     hidden: 'Hidden (< {min})',
     sentiment: 'Review sentiment by lecturer (PhoBERT)',
     lecturer: 'Lecturer',
+  },
+  dash: {
+    total: '{total} comments analyzed by PhoBERT',
+    pending: '{n} waiting for analysis',
+    topPositive: 'Lecturers with the most positive comments',
+    topNegative: 'Lecturers with the most negative comments',
+    tip: '{n} of {total} analyzed comments ({pct}%)',
+    none: 'No comments of this kind yet.',
+    empty: 'No comments have been analyzed yet.',
+    more: 'See the table by lecturer',
   },
   about: {
     title: 'About CouRflect',
@@ -653,6 +664,7 @@ export const vi: Dict = {
       catalog: 'Giảng viên & môn học',
       form: 'Phiếu đánh giá',
       results: 'Kết quả đánh giá',
+      dashboard: 'Dashboard',
     },
   },
   mod: {
@@ -693,6 +705,16 @@ export const vi: Dict = {
     hidden: 'Ẩn (< {min})',
     sentiment: 'Cảm xúc bình luận theo giảng viên (PhoBERT)',
     lecturer: 'Giảng viên',
+  },
+  dash: {
+    total: '{total} bình luận đã được PhoBERT phân tích',
+    pending: '{n} đang chờ phân tích',
+    topPositive: 'Giảng viên nhiều bình luận tích cực nhất',
+    topNegative: 'Giảng viên nhiều bình luận tiêu cực nhất',
+    tip: '{n} trên {total} bình luận đã phân tích ({pct}%)',
+    none: 'Chưa có bình luận loại này.',
+    empty: 'Chưa có bình luận nào được phân tích.',
+    more: 'Xem bảng theo từng giảng viên',
   },
   about: {
     title: 'Về CouRflect',
