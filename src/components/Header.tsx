@@ -3,6 +3,7 @@ import { Suspense } from 'react';
 import { SignInButton } from './LoginOverlay';
 import { getCurrentProfile, getCurrentUser } from '@/lib/supabase/server';
 import { accountName } from '@/lib/format';
+import { isStaff } from '@/lib/roles';
 import { getDict, getTheme } from '@/i18n/server';
 import { signOut } from '@/app/login/actions';
 import LanguageSwitch from './LanguageSwitch';
@@ -41,7 +42,7 @@ async function FullHeader({ home }: { home: boolean }) {
     getDict(),
     getTheme(),
   ]);
-  const consoleHref = profile?.role === 'admin' ? '/admin' : '/me';
+  const consoleHref = isStaff(profile?.role) ? '/admin' : '/me';
 
   return (
     <header className="site-header">
@@ -63,7 +64,7 @@ async function FullHeader({ home }: { home: boolean }) {
             <div className="account-menu">
               {/* Lối vào theo vai trò; mỗi trang tự kiểm tra lại quyền, RLS chặn ở DB */}
               <Link href={consoleHref}>
-                {profile?.role === 'admin' ? t.account.adminConsole : t.account.console}
+                {isStaff(profile?.role) ? t.account.adminConsole : t.account.console}
               </Link>
               {profile?.role === 'lecturer' && <Link href="/my-results">{t.account.results}</Link>}
               <Link href="/account/password">{t.password.title}</Link>

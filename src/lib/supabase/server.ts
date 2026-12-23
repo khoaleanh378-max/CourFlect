@@ -2,6 +2,7 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { cache } from 'react';
 import { supabaseEnv } from '@/lib/env';
+import type { Role } from '@/lib/roles';
 
 // Server-side client that acts as the signed-in user (anon key + the user's session cookie).
 // Every query goes through row-level security: there is no service-role key in this app.
@@ -29,7 +30,6 @@ export const getCurrentUser = cache(async () => {
   return data.user;
 });
 
-export type Role = 'student' | 'lecturer' | 'admin';
 export type Profile = {
   id: string;
   email: string | null;

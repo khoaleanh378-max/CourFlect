@@ -5,6 +5,8 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient, getCurrentProfile } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { assignableRoles, isStaff } from '@/lib/roles';
+import { getDict } from '@/i18n/server';
 
 // Thao tác quản trị. Quyền ghi thật sự do RLS (policy "admin write" dùng is_admin()) bảo vệ:
 // kể cả gọi thẳng các action này bằng tài khoản khác thì DB vẫn từ chối.
@@ -14,12 +16,12 @@ const uuid = z.string().uuid();
 
 async function adminClient() {
   const profile = await getCurrentProfile();
-  if (profile?.role !== 'admin') redirect('/');
+  if (!isStaff(profile?.role)) redirect('/');
   return createClient();
 }
 
 // Tab đang mở được gửi kèm form (input ẩn "tab") để quay lại đúng tab sau khi lưu.
-const TABS = ['moderation', 'catalog', 'form', 'results'] as const;
+const TABS = ['moderation', 'catalog', 'form', 'results', 'admins'] as const;
 function tabOf(formData: FormData, fallback: string) {
   const v = String(formData.get('tab') ?? '');
   return (TABS as readonly string[]).includes(v) ? v : fallback;
@@ -38,14 +40,23 @@ export async function updateRole(formData: FormData) {
   const supabase = await adminClient();
   const id = String(formData.get('id') ?? '');
   const roleRaw = String(formData.get('role') ?? '');
-  const role = ['student', 'lecturer', 'admin'].includes(roleRaw) ? roleRaw : null;
+  // Admin không cấp được quyền admin; không ai cấp được owner từ web
+  const { t } = await getDict();
+  const allowed = assignableRoles((await getCurrentProfile())?.role);
+  if (roleRaw && !(allowed as string[]).includes(roleRaw)) return done(tab, { message: t.owner.notAllowed });
+  const role = roleRaw || null;
   const lecturerRaw = String(formData.get('lecturer_id') ?? '');
   const lecturerId = role === 'lecturer' && uuid.safeParse(lecturerRaw).success ? lecturerRaw : null;
   if (!uuid.safeParse(id).success) return done(tab, { message: 'Invalid user' });
 
   // CHECK trong DB: role = lecturer thì bắt buộc có lecturer_id
-  const { error } = await supabase.from('profiles').update({ role, lecturer_id: lecturerId }).eq('id', id);
-  done(tab, error);
+  // RLS chặn dòng của admin/owner bằng cách cập nhật 0 dòng (không báo lỗi) → phải đếm dòng trả về
+  const { data, error } = await supabase
+    .from('profiles')
+    .update({ role, lecturer_id: lecturerId })
+    .eq('id', id)
+    .select('id');
+  done(tab, error ?? (data.length === 0 ? { message: t.owner.notAllowed } : null));
 }
 
 export async function createSemester(formData: FormData) {

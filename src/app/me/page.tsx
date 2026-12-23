@@ -10,6 +10,7 @@ import { accountName } from '@/lib/format';
 import { timeAgo } from '@/lib/time';
 import { getCurrentProfile, getCurrentUser } from '@/lib/supabase/server';
 import { fmt, plural } from '@/i18n/dictionaries';
+import { isStaff } from '@/lib/roles';
 import { getDict } from '@/i18n/server';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -22,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function MePage() {
   const [user, profile, { t, locale }] = await Promise.all([getCurrentUser(), getCurrentProfile(), getDict()]);
   if (!user) redirect('/login?next=/me');
-  if (profile?.role === 'admin') redirect('/admin');
+  if (isStaff(profile?.role)) redirect('/admin');
 
   const { activity, todo, reviewCount, hasOpen } = await getConsoleData();
   const role = profile?.role ?? null;

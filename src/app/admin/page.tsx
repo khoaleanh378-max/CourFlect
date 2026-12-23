@@ -6,10 +6,12 @@ import Header from '@/components/Header';
 import ConsoleTop from '@/components/ConsoleTop';
 import ConfirmButton from '@/components/ConfirmButton';
 import SentimentCharts from '@/components/SentimentCharts';
+import NewAdminForm from '@/components/NewAdminForm';
 import { createClient, getCurrentProfile, getCurrentUser } from '@/lib/supabase/server';
 import { getModerationData, getSentimentByLecturer, hit, type ModReview } from '@/lib/moderation';
 import { countReviewSentiment } from '@/lib/sentiment';
 import { accountName } from '@/lib/format';
+import { assignableRoles, canEditUser, isStaff, type Role } from '@/lib/roles';
 import { timeAgo } from '@/lib/time';
 import { fmt, plural, type Dict, type Locale } from '@/i18n/dictionaries';
 import { getDict } from '@/i18n/server';
@@ -33,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.console.admin };
 }
 
-const TABS = ['dashboard', 'moderation', 'catalog', 'form', 'results'] as const;
+const TABS = ['dashboard', 'moderation', 'catalog', 'form', 'results', 'admins'] as const;
 type Tab = (typeof TABS)[number];
 
 type Props = { searchParams: Promise<{ tab?: string; error?: string; ai?: string; q?: string }> };
@@ -48,9 +50,12 @@ export default async function AdminPage({ searchParams }: Props) {
     getCurrentUser(),
   ]);
   if (!user || !profile) redirect('/login?next=/admin');
-  if (profile.role !== 'admin') redirect('/');
+  if (!isStaff(profile.role)) redirect('/');
+  const isOwner = profile.role === 'owner';
+  // Tab "Tài khoản quản trị" chỉ dành cho owner
+  const tabs = TABS.filter((x) => x !== 'admins' || isOwner);
 
-  const tab: Tab = (TABS as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as Tab) : 'dashboard';
+  const tab: Tab = (tabs as readonly string[]).includes(sp.tab ?? '') ? (sp.tab as Tab) : 'dashboard';
   // Từ khoá tìm kiếm: lọc phía server trong từng tab (giới hạn độ dài cho an toàn)
   const q = (sp.q ?? '').trim().slice(0, 80);
 
@@ -61,14 +66,14 @@ export default async function AdminPage({ searchParams }: Props) {
         <ConsoleTop
           name={profile.full_name || accountName(user)}
           email={user.email ?? ''}
-          badge={t.console.administrator}
+          badge={isOwner ? t.console.roles.owner : t.console.administrator}
           t={t}
         />
 
         <h2 className="console-h">{t.console.workspace}</h2>
         <div className="workspace">
           <nav className="ws-tabs" aria-label={t.console.workspace}>
-            {TABS.map((x) => (
+            {tabs.map((x) => (
               <Link key={x} href={`/admin?tab=${x}`} aria-current={tab === x ? 'page' : undefined}>
                 {t.console.tabs[x]}
               </Link>
@@ -85,9 +90,10 @@ export default async function AdminPage({ searchParams }: Props) {
             {q && tab !== 'dashboard' && <p className="form-note" role="status">{fmt(t.console.found, { q })}</p>}
             {sp.error && <p className="form-error" role="alert">{sp.error.slice(0, 300)}</p>}
             {tab === 'moderation' && <Moderation t={t} locale={locale} ai={sp.ai} q={q} />}
-            {tab === 'catalog' && <Catalog t={t} q={q} />}
+            {tab === 'catalog' && <Catalog t={t} q={q} actor={profile.role} />}
             {tab === 'form' && <FormTab t={t} q={q} />}
             {tab === 'results' && <Results t={t} q={q} />}
+            {tab === 'admins' && <Admins t={t} q={q} actor={profile.role} />}
             {tab === 'dashboard' && <Dashboard t={t} />}
           </section>
         </div>
@@ -188,7 +194,62 @@ type AssignmentRow = {
   semesters: { name: string } | null;
 };
 
-async function Catalog({ t, q }: { t: Dict; q: string }) {
+type LecturerOpt = { id: string; name: string };
+
+// 1 dòng "email + vai trò". Dòng mà người xem không được sửa (admin nhìn admin khác, dòng owner) chỉ hiện chữ.
+function UserRow({ p, tab, actor, lecturers, t }: { p: ProfileRow; tab: Tab; actor: Role | null; lecturers: LecturerOpt[]; t: Dict }) {
+  if (!canEditUser(actor, p.role)) {
+    return (
+      <div className="admin-row">
+        <span className="admin-email">{p.email}</span>
+        <span className="muted">🔒 {t.console.roles[(p.role as Role | null) ?? 'none']}</span>
+      </div>
+    );
+  }
+  return (
+    <form action={updateRole} className="admin-row">
+      <TabInput tab={tab} />
+      <input type="hidden" name="id" value={p.id} />
+      <span className="admin-email">{p.email}</span>
+      <select name="role" defaultValue={p.role ?? ''} aria-label={t.admin.users}>
+        <option value="">{t.admin.noRole}</option>
+        {assignableRoles(actor).map((r) => <option key={r} value={r}>{t.console.roles[r]}</option>)}
+      </select>
+      <select name="lecturer_id" defaultValue={p.lecturer_id ?? ''} aria-label={t.admin.linkLecturer}>
+        <option value="">{t.admin.linkLecturer}</option>
+        {lecturers.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+      </select>
+      <button className="pill-btn small" type="submit">{t.admin.save}</button>
+    </form>
+  );
+}
+
+// ---------------- Tài khoản quản trị (chỉ owner) ----------------
+async function Admins({ t, q, actor }: { t: Dict; q: string; actor: Role | null }) {
+  const supabase = await createClient();
+  const [{ data: staff }, { data: lecturers }] = await Promise.all([
+    supabase.from('profiles').select('id, email, role, lecturer_id').in('role', ['owner', 'admin']).order('role', { ascending: false }).order('email'),
+    supabase.from('lecturers').select('id, name').order('name'),
+  ]);
+  const shown = ((staff ?? []) as ProfileRow[]).filter((p) => hit(q, p.email, p.role));
+  return (
+    <>
+      <div className="ws-block">
+        <h3>{t.owner.createTitle}</h3>
+        <p className="form-note">{t.owner.createHelp}</p>
+        <NewAdminForm />
+      </div>
+      <div className="ws-block">
+        <h3>{t.owner.listTitle}</h3>
+        <p className="form-note">{t.owner.listHelp}</p>
+        {shown.length === 0 && <p className="empty">{fmt(t.console.noMatch, { q })}</p>}
+        {shown.map((p) => <UserRow key={`${p.id}-${p.role}`} p={p} tab="admins" actor={actor} lecturers={lecturers ?? []} t={t} />)}
+      </div>
+    </>
+  );
+}
+
+async function Catalog({ t, q, actor }: { t: Dict; q: string; actor: Role | null }) {
   const supabase = await createClient();
   const [profiles, lecturers, subjects, semesters, assignments, evaluations] = await Promise.all([
     supabase.from('profiles').select('id, email, role, lecturer_id').order('email'),
@@ -219,22 +280,7 @@ async function Catalog({ t, q }: { t: Dict; q: string }) {
         <h3>{t.admin.users}</h3>
         <p className="form-note">{t.admin.accountsHelp}</p>
         {shownProfiles.map((p) => (
-          <form key={p.id} action={updateRole} className="admin-row">
-            <TabInput tab="catalog" />
-            <input type="hidden" name="id" value={p.id} />
-            <span className="admin-email">{p.email}</span>
-            <select name="role" defaultValue={p.role ?? ''} aria-label={t.admin.users}>
-              <option value="">{t.admin.noRole}</option>
-              <option value="student">{t.admin.student}</option>
-              <option value="lecturer">{t.admin.lecturer}</option>
-              <option value="admin">{t.admin.admin}</option>
-            </select>
-            <select name="lecturer_id" defaultValue={p.lecturer_id ?? ''} aria-label={t.admin.linkLecturer}>
-              <option value="">{t.admin.linkLecturer}</option>
-              {lecturers.data?.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
-            </select>
-            <button className="pill-btn small" type="submit">{t.admin.save}</button>
-          </form>
+          <UserRow key={`${p.id}-${p.role}`} p={p} tab="catalog" actor={actor} lecturers={lecturers.data ?? []} t={t} />
         ))}
       </div>
 

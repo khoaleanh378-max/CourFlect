@@ -866,3 +866,7 @@ button.account { padding: 0; border: 0; background: none; cursor: pointer; displ
 }
 @media (max-width: 1100px) { .dash-charts { grid-template-columns: 1fr; } }
 @media (max-width: 700px) { .dash-tiles { gap: 0.8rem; } .dash-tiles .dash-card { padding: 1.2rem; } .dash-tiles dt { font-size: 1.8rem; } .dash-tiles dd { font-size: 3.6rem; } }
+
+/* Hộp hiện tài khoản admin vừa tạo (tab "Tài khoản quản trị" của owner) */
+.new-admin { display: grid; gap: 0.6rem; padding: 1.6rem 2rem; border: 1px solid var(--line-soft); border-radius: 1.4rem; background: var(--surface); font-size: 2rem; }
+.new-admin code { padding: 0.2rem 0.8rem; border-radius: 0.6rem; background: var(--card-grey); font-size: 1.9rem; user-select: all; overflow-wrap: anywhere; }
