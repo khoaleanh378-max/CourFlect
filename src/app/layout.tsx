@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import MirrorEffects from '@/components/MirrorEffects';
+import AutoCloseMenus from '@/components/AutoCloseMenus';
 import { I18nProvider } from '@/i18n/client';
 import { getDict, getTheme } from '@/i18n/server';
 
@@ -29,6 +30,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body>
         <I18nProvider locale={locale} dict={t}>
           <MirrorEffects />
+          <AutoCloseMenus />
           {children}
         </I18nProvider>
       </body>

@@ -13,6 +13,7 @@ export default function ReviewCard({
   lecturerId,
   signedIn,
   isOwn,
+  subjectName,
   t,
   locale,
 }: {
@@ -20,12 +21,13 @@ export default function ReviewCard({
   lecturerId: string;
   signedIn: boolean;
   isOwn: boolean;
+  subjectName?: string; // tên môn; không có thì dùng mã
   t: Dict;
   locale: Locale;
 }) {
   // Số giả lấy từ id review: ổn định nhưng không suy ra được người viết.
   const anon = String(parseInt(review.id.slice(0, 4), 16) % 10000).padStart(4, '0');
-  const tags = [...(review.subject_code ? [review.subject_code] : []), ...review.tag_names.map((n) => tagLabel(t, n))];
+  const tags = [...(review.subject_code ? [subjectName ?? review.subject_code] : []), ...review.tag_names.map((n) => tagLabel(t, n))];
 
   return (
     <li className="rcard" id={`review-${review.id}`}>

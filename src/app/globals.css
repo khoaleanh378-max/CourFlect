@@ -190,7 +190,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .pill-btn:hover:not(:disabled) { filter: brightness(0.95); }
 .link-btn { padding: 0; border: 0; background: none; text-decoration: underline; cursor: pointer; font-size: 1.9rem; }
 .link-btn.danger { color: var(--danger); }
-.back-link { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 3rem; text-decoration: none; }
+.back-link { display: inline-flex; align-items: center; gap: 0.6rem; justify-self: start; align-self: start; width: max-content; font-size: 3rem; text-decoration: none; }
+.flow > .back-link, .reflect > .back-link { margin-top: 1rem; }
+.reflect > .back-link { margin-bottom: 1.6rem; }
 .back-link svg { width: 1em; height: 1em; }
 
 input:not([type='radio']):not([type='checkbox']):not([type='hidden']), select, textarea {
@@ -327,23 +329,24 @@ button.account { padding: 0; border: 0; background: none; cursor: pointer; displ
 .filter > summary::-webkit-details-marker { display: none; }
 .filter.active > summary { color: var(--focus); }
 .filter-menu {
-  position: absolute; top: calc(100% + 1.6rem); right: -1.4rem; z-index: 20; display: grid; width: 15.4rem;
+  position: absolute; top: calc(100% + 1.6rem); right: -1.4rem; z-index: 20; display: grid; min-width: 15.4rem; width: max-content;
   border: 1px solid var(--line); background: var(--mint-menu);
 }
 .filter-group { position: relative; }
 .filter-group > summary {
-  display: flex; align-items: center; justify-content: space-between; padding: 0.3rem 1rem; font-size: 2.5rem;
-  cursor: pointer; list-style: none;
+  display: flex; align-items: center; justify-content: space-between; gap: 1.2rem; padding: 0.3rem 1rem; font-size: 2.5rem;
+  cursor: pointer; list-style: none; white-space: nowrap; /* "Đặc điểm" không bị xuống dòng */
 }
 .filter-group > summary::-webkit-details-marker { display: none; }
 .chev { width: 1.8rem; height: 1.8rem; transition: transform 0.2s; }
-.chev.down { transform: rotate(90deg); }
+/* Mũi tên: đóng = ›, mở = ⌄ */
+.filter-group[open] > summary .chev { transform: rotate(90deg); }
 .filter-group[open] > summary { background: rgba(0, 0, 0, 0.06); }
 .filter-sub {
-  position: absolute; left: calc(100% + 1px); top: -1px; display: grid; min-width: 20rem; max-height: 40rem; overflow: auto;
+  position: absolute; left: calc(100% + 1px); top: -1px; display: grid; min-width: 20rem; max-width: 40rem; width: max-content; max-height: 40rem; overflow: auto;
   border: 1px solid var(--line); background: var(--mint-menu); box-shadow: 0 0.6rem 1.4rem rgba(0, 0, 0, 0.12);
 }
-.filter-sub a { padding: 0.5rem 1.6rem; text-align: center; font-size: 2.5rem; text-decoration: none; }
+.filter-sub a { padding: 0.6rem 1.6rem; font-size: 2.1rem; line-height: 1.25; text-decoration: none; }
 .filter-sub a:hover, .filter-sub a.on { background: rgba(0, 0, 0, 0.08); font-weight: 700; }
 .filter-clear { padding: 0.4rem 1rem; font-size: 1.8rem; border-top: 1px solid var(--line); }
 .results-note { margin-top: 2rem; text-align: center; font-size: 2rem; color: var(--ink-soft); }
@@ -836,3 +839,30 @@ button.account { padding: 0; border: 0; background: none; cursor: pointer; displ
   background: var(--input-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23888' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 1.6rem center / 2rem;
 }
 .ws-search .pill-btn { height: 4.6rem; }
+
+/* ---------- Dashboard cảm xúc (tab trong Admin's Console) ----------
+   Xanh ngọc / đỏ thay cho xanh lá / đỏ: người mù màu đỏ-lục vẫn phân biệt được. */
+:root { --dash-positive: #0a8f86; --dash-neutral: #9a9a9a; --dash-negative: #c62f45; --dash-hover: rgba(0, 0, 0, 0.06); }
+:root[data-theme='dark'] { --dash-positive: #14a89b; --dash-neutral: #7d7d7d; --dash-negative: #e0475b; --dash-hover: rgba(255, 255, 255, 0.08); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) { --dash-positive: #14a89b; --dash-neutral: #7d7d7d; --dash-negative: #e0475b; --dash-hover: rgba(255, 255, 255, 0.08); }
+}
+.dash-overview { display: grid; gap: 1.4rem; }
+.dash-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4rem; margin: 0; }
+.dash-card { min-width: 0; margin: 0; padding: 1.8rem 2rem; border: 1px solid var(--line-soft); border-radius: 1.4rem; background: var(--surface); }
+.dash-tiles dt { display: flex; align-items: center; gap: 0.8rem; font-size: 2rem; }
+.dash-tiles dd { margin: 0.4rem 0 0; font-size: 5rem; font-weight: 700; line-height: 1.1; }
+.dash-tiles small { font-size: 2.2rem; font-weight: 400; color: var(--ink-soft); }
+.dash-dot { flex: none; width: 1.4rem; height: 1.4rem; border-radius: 50%; }
+.dash-split { display: flex; gap: 2px; height: 1.2rem; border-radius: 999px; overflow: hidden; }
+.dash-dot.positive, .dash-split .positive { background: var(--dash-positive); }
+.dash-dot.neutral, .dash-split .neutral { background: var(--dash-neutral); }
+.dash-dot.negative, .dash-split .negative { background: var(--dash-negative); }
+.dash-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.4rem; align-items: start; }
+.dash-card figcaption { margin-bottom: 1.2rem; font-size: 2.1rem; font-weight: 700; }
+.dash-tip {
+  display: grid; gap: 0.2rem; padding: 0.8rem 1.2rem; border: 1px solid var(--line-soft); border-radius: 0.8rem;
+  background: var(--surface); color: var(--ink); font-size: 1.7rem;
+}
+@media (max-width: 1100px) { .dash-charts { grid-template-columns: 1fr; } }
+@media (max-width: 700px) { .dash-tiles { gap: 0.8rem; } .dash-tiles .dash-card { padding: 1.2rem; } .dash-tiles dt { font-size: 1.8rem; } .dash-tiles dd { font-size: 3.6rem; } }

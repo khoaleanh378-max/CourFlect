@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import Header from '@/components/Header';
 import ConsoleTop from '@/components/ConsoleTop';
 import ConfirmButton from '@/components/ConfirmButton';
+import SentimentCharts from '@/components/SentimentCharts';
 import { createClient, getCurrentProfile, getCurrentUser } from '@/lib/supabase/server';
 import { getModerationData, getSentimentByLecturer, hit, type ModReview } from '@/lib/moderation';
 import { countReviewSentiment } from '@/lib/sentiment';
@@ -32,7 +33,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t.console.admin };
 }
 
-const TABS = ['moderation', 'catalog', 'form', 'results'] as const;
+const TABS = ['moderation', 'catalog', 'form', 'results', 'dashboard'] as const;
 type Tab = (typeof TABS)[number];
 
 type Props = { searchParams: Promise<{ tab?: string; error?: string; ai?: string; q?: string }> };
@@ -75,18 +76,19 @@ export default async function AdminPage({ searchParams }: Props) {
           </nav>
           <section className="ws-panel">
             {/* Thanh tìm kiếm: form GET bình thường → /admin?tab=…&q=… (không cần JavaScript) */}
-            <form className="ws-search" role="search" action="/admin">
+            {tab !== 'dashboard' && <form className="ws-search" role="search" action="/admin">
               <input type="hidden" name="tab" value={tab} />
               <input type="search" name="q" defaultValue={q} placeholder={t.console.search} aria-label={t.console.search} maxLength={80} />
               <button className="pill-btn small" type="submit">{t.console.searchBtn}</button>
               {q && <Link href={`/admin?tab=${tab}`} className="link-btn">{t.console.clear}</Link>}
-            </form>
-            {q && <p className="form-note" role="status">{fmt(t.console.found, { q })}</p>}
+            </form>}
+            {q && tab !== 'dashboard' && <p className="form-note" role="status">{fmt(t.console.found, { q })}</p>}
             {sp.error && <p className="form-error" role="alert">{sp.error.slice(0, 300)}</p>}
             {tab === 'moderation' && <Moderation t={t} locale={locale} ai={sp.ai} q={q} />}
             {tab === 'catalog' && <Catalog t={t} q={q} />}
             {tab === 'form' && <FormTab t={t} q={q} />}
             {tab === 'results' && <Results t={t} q={q} />}
+            {tab === 'dashboard' && <Dashboard t={t} />}
           </section>
         </div>
       </main>
@@ -468,6 +470,48 @@ async function Results({ t, q }: { t: Dict; q: string }) {
           </table>
         </div>
       )}
+    </>
+  );
+}
+
+// ---------------- Dashboard cảm xúc bình luận ----------------
+const MOODS = ['positive', 'neutral', 'negative'] as const;
+
+async function Dashboard({ t }: { t: Dict }) {
+  // Đọc bằng secret key trên server (chỉ admin tới được đây); trình duyệt chỉ nhận số đã đếm, không nhận bình luận
+  const [rows, counts] = await Promise.all([
+    getSentimentByLecturer().catch(() => null),
+    countReviewSentiment().catch(() => null),
+  ]);
+  if (!rows) return <p className="form-error">{t.mod.needsKey}</p>;
+
+  const sum = { positive: 0, neutral: 0, negative: 0 };
+  rows.forEach((r) => MOODS.forEach((m) => (sum[m] += r[m])));
+  const total = sum.positive + sum.neutral + sum.negative;
+  if (total === 0) return <p className="empty">{t.dash.empty}</p>;
+
+  return (
+    <>
+      <div className="dash-overview">
+        <p className="form-note">
+          {fmt(t.dash.total, { total })}
+          {counts && counts.pending > 0 && ` · ${fmt(t.dash.pending, { n: counts.pending })}`}
+        </p>
+        <dl className="dash-tiles">
+          {MOODS.map((m) => (
+            <div key={m} className="dash-card">
+              <dt><span className={`dash-dot ${m}`} aria-hidden="true" /> {t.mod.sentiment[m]}</dt>
+              <dd>{sum[m]} <small>{Math.round((sum[m] / total) * 100)}%</small></dd>
+            </div>
+          ))}
+        </dl>
+        {/* Thanh tỉ lệ: 3 phần của cùng 1 tổng, số liệu nằm ngay ở 3 ô phía trên */}
+        <div className="dash-split" aria-hidden="true">
+          {MOODS.filter((m) => sum[m] > 0).map((m) => <span key={m} className={m} style={{ flex: sum[m] }} />)}
+        </div>
+      </div>
+      <SentimentCharts rows={rows} />
+      <p className="form-note"><Link href="/admin?tab=results">{t.dash.more} →</Link></p>
     </>
   );
 }

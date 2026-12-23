@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import Header from '@/components/Header';
+import BackLink from '@/components/BackLink';
 import LecturerCard from '@/components/LecturerCard';
 import { ChevronIcon, FilterIcon, SearchIcon } from '@/components/Icons';
 import { getSubjects, getTags, listLecturers, PAGE_SIZE } from '@/lib/data';
@@ -35,6 +36,9 @@ export default async function Reflect({ searchParams }: Props) {
   // Chỉ nhận giá trị lọc có thật trong DB, để URL bị sửa tay không đẩy giá trị lạ vào truy vấn
   const tag = tags.find((x) => x.name === sp.tag)?.name ?? '';
   const subject = subjects.find((x) => x.code === sp.subject)?.code ?? '';
+  const subjectName = subjects.find((x) => x.code === subject)?.name ?? '';
+  // Menu lọc hiện TÊN môn (sắp theo ABC tiếng Việt), URL vẫn dùng mã môn cho ngắn và ổn định
+  const byName = [...subjects].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
 
   const { lecturers, total } = await listLecturers({ q, tag, subject, page });
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -44,6 +48,7 @@ export default async function Reflect({ searchParams }: Props) {
     <div className="page">
       <Header />
       <main className="reflect">
+        <BackLink href="/" label={t.nav.back} />
         <form className="search-pill" role="search" action="/reflect">
           <button type="submit" className="pill-icon" aria-label={t.reflect.searchButton}>
             <SearchIcon />
@@ -53,24 +58,24 @@ export default async function Reflect({ searchParams }: Props) {
           {tag && <input type="hidden" name="tag" value={tag} />}
           {subject && <input type="hidden" name="subject" value={subject} />}
 
-          <details className={`filter${filtering ? ' active' : ''}`}>
+          <details className={`filter${filtering ? ' active' : ''}`} data-autoclose>
             <summary aria-label={t.reflect.filter} title={t.reflect.filter}>
               <FilterIcon />
             </summary>
             <div className="filter-menu">
               {/* name="filter-sub": trình duyệt chỉ mở 1 menu con mỗi lúc */}
               <details name="filter-sub" className="filter-group" open={Boolean(subject)}>
-                <summary>{t.reflect.subjects} <ChevronIcon className="chev down" /></summary>
+                <summary>{t.reflect.subjects} <ChevronIcon className="chev" /></summary>
                 <div className="filter-sub">
-                  {subjects.map((s) => (
+                  {byName.map((s) => (
                     <Link
                       key={s.id}
                       href={href({ q, tag, subject: subject === s.code ? '' : s.code })}
                       className={subject === s.code ? 'on' : ''}
                       aria-current={subject === s.code ? 'true' : undefined}
-                      title={s.name}
+                      title={s.code}
                     >
-                      {s.code}
+                      {s.name}
                     </Link>
                   ))}
                 </div>
@@ -97,7 +102,7 @@ export default async function Reflect({ searchParams }: Props) {
 
         {filtering && (
           <p className="results-note">
-            {[subject, tag && tagLabel(t, tag)].filter(Boolean).map((f) => `#${f}`).join('  ')}
+            {[subjectName, tag && tagLabel(t, tag)].filter(Boolean).map((f) => `#${f}`).join('  ')}
           </p>
         )}
 

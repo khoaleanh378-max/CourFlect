@@ -6,6 +6,7 @@ import Header from '@/components/Header';
 import EvaluationForm from '@/components/EvaluationForm';
 import ReviewForm from '@/components/ReviewForm';
 import { ReflectHero } from '@/components/ReflectHero';
+import BackLink from '@/components/BackLink';
 import { getLecturer, getMyReview, getTags } from '@/lib/data';
 import { getCriteriaGroups, getReflectSubjects, hasEvaluated } from '@/lib/reflect';
 import { getCurrentProfile } from '@/lib/supabase/server';
@@ -44,14 +45,15 @@ export default async function ReflectPage({ params, searchParams }: Props) {
       <div className="page">
         <Header variant="bare" />
         <main className="flow">
+          <BackLink href={`/lecturers/${id}`} label={t.nav.back} />
           <p className="flow-kicker">{t.flow.current}</p>
-          <ReflectHero lecturer={lecturer} subject={null} t={t} />
+          <ReflectHero lecturer={lecturer} subject={null} t={t} hideSubject />
           <section className="flow-choose">
             <h2>{t.flow.chooseSubject}</h2>
             <div className="flow-choose-list">
               {subjects.map((s) => (
                 <Link key={s.id} href={`/lecturers/${id}/reflect?subject=${s.id}`} className="pill-btn">
-                  {s.code} · {s.name} <ArrowRightIcon />
+                  {s.name} <ArrowRightIcon />
                 </Link>
               ))}
             </div>
@@ -74,25 +76,19 @@ export default async function ReflectPage({ params, searchParams }: Props) {
   ]);
   const base = `/lecturers/${id}/reflect?subject=${subject?.id ?? ''}`;
 
-  // Ghi chú ở phần nhận xét: vừa gửi phiếu / còn phiếu chưa điền / vì sao không có phiếu
-  const note = sp.sent
-    ? t.flow.formSent
-    : showForm
-      ? null
-      : !isStudent
-        ? t.flow.notStudent
-        : evaluated
-          ? t.flow.evaluated
-          : t.flow.noForm;
+  // Ghi chú ở phần nhận xét (chỉ cho sinh viên): vì sao không có phiếu. Vừa gửi phiếu thì không ghi gì.
+  const note = sp.sent || showForm || !isStudent ? null : evaluated ? t.flow.evaluated : t.flow.noForm;
 
   return (
     <div className="page">
       <Header variant="bare" />
       <main className="flow">
+        <BackLink href={`/lecturers/${id}`} label={t.nav.back} />
         <p className="flow-kicker">{t.flow.current}</p>
         {!wantReview && subject && assignmentId ? (
           <>
-            <ReflectHero lecturer={lecturer} subject={subject} t={t} />
+            {/* Phiếu đánh giá là cho giảng viên nói chung → không hiện môn */}
+            <ReflectHero lecturer={lecturer} subject={null} t={t} hideSubject />
             <EvaluationForm
               lecturerId={id}
               subjectId={subject.id}
@@ -104,7 +100,7 @@ export default async function ReflectPage({ params, searchParams }: Props) {
         ) : (
           <div className="review-sheet">
             <ReflectHero lecturer={lecturer} subject={subject} t={t} compact />
-            {note && <p className={`form-note${sp.sent ? ' flash' : ''}`} role="status">{note}</p>}
+            {note && <p className="form-note" role="status">{note}</p>}
             {showForm && !sp.sent && (
               <p className="form-note">
                 {t.flow.formPending} <Link href={base}>{t.flow.toForm} →</Link>

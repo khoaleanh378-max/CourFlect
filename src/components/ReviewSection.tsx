@@ -30,6 +30,8 @@ export default function ReviewSection({
   if (stats?.avg_difficulty != null) extras.push(fmt(t.lecturer.difficulty, { value: stats.avg_difficulty.toFixed(1) }));
   if (stats?.would_take_again_pct != null) extras.push(fmt(t.lecturer.wouldTakeAgain, { pct: stats.would_take_again_pct }));
   const base = `/lecturers/${lecturer.id}/reflect`;
+  // public_reviews chỉ có mã môn → tra tên môn để thẻ review hiện tên thay vì mã
+  const subjectNames = new Map([...lecturer.subjects, ...reflectSubjects].map((s) => [s.code, s.name]));
 
   return (
     <section className="reviews" id="reviews">
@@ -51,7 +53,7 @@ export default function ReviewSection({
               <span>{mine ? t.lecturer.updateReview : t.flow.chooseSubject}</span>
               {reflectSubjects.map((s) => (
                 <Link key={s.id} href={`${base}?subject=${s.id}`} className="pill-btn small">
-                  {s.code} <ArrowRightIcon />
+                  {s.name} <ArrowRightIcon />
                 </Link>
               ))}
             </>
@@ -74,7 +76,7 @@ export default function ReviewSection({
         ) : (
           <ul className="review-list">
             {reviews.map((r) => (
-              <ReviewCard key={r.id} review={r} lecturerId={lecturer.id} signedIn={signedIn} isOwn={mine?.id === r.id} t={t} locale={locale} />
+              <ReviewCard key={r.id} review={r} subjectName={subjectNames.get(r.subject_code ?? '')} lecturerId={lecturer.id} signedIn={signedIn} isOwn={mine?.id === r.id} t={t} locale={locale} />
             ))}
           </ul>
         )}

@@ -55,7 +55,7 @@ async function FullHeader({ home }: { home: boolean }) {
         )}
 
         {user ? (
-          <details className="account">
+          <details className="account" data-autoclose>
             <summary>
               <span className="account-name">{accountName(user)}</span>
               <span className="avatar" aria-hidden="true" />

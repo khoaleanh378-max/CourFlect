@@ -46,7 +46,7 @@ export default async function MePage() {
               {todo.map((a) => (
                 <li key={a.id}>
                   <Link href={`/lecturers/${a.lecturer_id}/reflect?subject=${a.subjects?.id ?? ''}`}>
-                    {a.lecturers?.name} · {a.subjects?.code} <ArrowRightIcon />
+                    {a.lecturers?.name} · {a.subjects?.name} <ArrowRightIcon />
                   </Link>
                 </li>
               ))}

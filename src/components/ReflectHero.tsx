@@ -10,11 +10,13 @@ export function ReflectHero({
   subject,
   t,
   compact = false,
+  hideSubject = false,
 }: {
   lecturer: Pick<Lecturer, 'name' | 'department' | 'gender' | 'photo_url'>;
   subject: Subject | null;
   t: Dict;
   compact?: boolean;
+  hideSubject?: boolean; // phiếu đánh giá: không hiện dòng môn học
 }) {
   return (
     <div className={`flow-hero${compact ? ' compact' : ''}`}>
@@ -26,9 +28,11 @@ export function ReflectHero({
           <h1>{lecturer.name}</h1>
           {lecturer.department && <p className="flow-major">{lecturer.department}</p>}
         </div>
-        <p className="flow-subject">
-          {subject ? fmt(t.flow.onSubject, { subject: `${subject.code} · ${subject.name}` }) : t.flow.noSubject}
-        </p>
+        {!hideSubject && (
+          <p className="flow-subject">
+            {subject ? fmt(t.flow.onSubject, { subject: subject.name }) : t.flow.noSubject}
+          </p>
+        )}
       </div>
     </div>
   );
