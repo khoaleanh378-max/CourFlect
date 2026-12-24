@@ -92,7 +92,7 @@ Check your university's ethics requirements for collecting reviews about named s
 | Trang giảng viên | `/lecturers/[id]` | Figma 4. Nút theo từng môn để bắt đầu đánh giá |
 | Đánh giá 2 bước | `/lecturers/[id]/reflect?subject=` | Figma 6 → 7. Bước 1 = phiếu tiêu chí (`submit_evaluation`, ẩn danh), bước 2 = nhận xét (`submit_review`) → PhoBERT chạy nền |
 | Trang cá nhân | `/me` | Figma 5. Việc cần đánh giá + hoạt động gần đây |
-| Trang quản trị | `/admin?tab=` | Figma 8. `dashboard` (mặc định, mở ngay khi admin đăng nhập), `moderation`, `catalog`, `form`, `results` |
+| Trang quản trị | `/admin?tab=` | Figma 8. `dashboard` (mặc định, mở ngay khi admin đăng nhập), `moderation`, `catalog`, `form`, `results`, `admins` (chỉ owner) |
 
 Tỉ lệ: mọi kích thước viết theo px của Figma / 10 (rem). Đổi `--scale` đầu `src/app/globals.css` (mặc định 0.85) để phóng to/thu nhỏ cả trang.
 
