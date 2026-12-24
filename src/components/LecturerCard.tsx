@@ -1,12 +1,12 @@
 import Link from 'next/link';
-import type { Lecturer } from '@/lib/types';
+import type { LecturerSummary } from '@/lib/types';
 import type { Dict } from '@/i18n/dictionaries';
 import { fmt, plural } from '@/i18n/dictionaries';
 import LecturerPhoto from './LecturerPhoto';
 import { ChatIcon, StarIcon, TriangleIcon } from './Icons';
 
 // Figma page 2: major + name on the left, portrait + rating on the right, review count bottom-left.
-export default function LecturerCard({ lecturer, t }: { lecturer: Lecturer; t: Dict }) {
+export default function LecturerCard({ lecturer, t }: { lecturer: LecturerSummary; t: Dict }) {
   return (
     <Link href={`/lecturers/${lecturer.id}`} className="lcard">
       <div className="lcard-text">
