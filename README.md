@@ -45,7 +45,7 @@ Deploy on Vercel: import the repo and set the same env vars (`NEXT_PUBLIC_SITE_U
 | Only university emails may review | `email_allowed()` + `allowed_email_domains` |
 | Reviews are anonymous | The app reads the `public_reviews` view (no `user_id`) |
 | Max 10 new reviews per user per hour | `reviews_rate_limit` trigger |
-| Search, tag filter, pagination | SQL via the `lecturer_directory` view |
+| Search, tag filter, pagination | In the browser (`LecturerBrowser.tsx`), over data loaded once from the `lecturer_directory` and `lecturer_traits` views |
 | Input shape (rating 1-5, comment length) | Zod in `lecturers/[id]/actions.ts` and DB `check` constraints |
 
 The app never uses a service-role or secret key.
@@ -88,7 +88,7 @@ Check your university's ethics requirements for collecting reviews about named s
 |---|---|---|
 | Trang chủ | `/` | Figma 1 |
 | Đăng nhập | `/login` | Figma 2. Không có tự đăng ký; "Forgot password?" hướng dẫn liên hệ admin |
-| Tìm giảng viên | `/reflect` | Figma 3. Lọc theo môn (`?subject=MÃ`) và đặc điểm (`?tag=`) |
+| Tìm giảng viên | `/reflect` | Figma 3. Chọn được nhiều môn (`?subject=MÃ&subject=MÃ`) và nhiều đặc điểm (`&tag=`). Tải danh sách 1 lần rồi lọc ngay trong trình duyệt (`LecturerBrowser.tsx`) |
 | Trang giảng viên | `/lecturers/[id]` | Figma 4. Nút theo từng môn để bắt đầu đánh giá |
 | Đánh giá 2 bước | `/lecturers/[id]/reflect?subject=` | Figma 6 → 7. Bước 1 = phiếu tiêu chí (`submit_evaluation`, ẩn danh), bước 2 = nhận xét (`submit_review`) → PhoBERT chạy nền |
 | Trang cá nhân | `/me` | Figma 5. Việc cần đánh giá + hoạt động gần đây |

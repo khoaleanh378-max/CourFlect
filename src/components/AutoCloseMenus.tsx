@@ -3,7 +3,7 @@
 
 import { useEffect } from 'react';
 
-// Menu làm bằng <details data-autoclose> (bộ lọc trang Reflect, menu tài khoản) tự đóng khi
+// Menu làm bằng <details data-autoclose> (menu tài khoản) tự đóng khi
 // bấm ra ngoài hoặc nhấn Esc. <details> không tự làm việc này nên cần 1 listener chung cho cả trang.
 export default function AutoCloseMenus() {
   useEffect(() => {

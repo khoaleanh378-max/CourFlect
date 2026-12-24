@@ -47,7 +47,7 @@ export async function submitEvaluation(_prev: FormState, formData: FormData): Pr
   }
 
   revalidatePath('/me');
-  redirect(`/lecturers/${lecturerId}/reflect?subject=${subjectId}&step=review&sent=1`);
+  redirect(`/lecturers/${lecturerId}/reflect?subject=${subjectId}&sent=1`);
 }
 
 // ---------- 2) NHẬN XÉT (sao, độ khó, học lại, đặc điểm, bình luận) ----------

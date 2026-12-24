@@ -1,7 +1,6 @@
 // src/components/EvaluationForm.tsx
 'use client';
 
-import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { submitEvaluation, type FormState } from '@/app/lecturers/[id]/reflect/actions';
 import { useT } from '@/i18n/client';
@@ -12,19 +11,17 @@ import { ArrowRightIcon } from './Icons';
 const LEVELS = [1, 2, 3, 4, 5];
 
 // Figma trang 6: phiếu đánh giá giảng dạy, tách riêng khỏi phần nhận xét.
-// Gửi phiếu → submit_evaluation (ẩn danh) → chuyển sang trang nhận xét.
+// Gửi phiếu → submit_evaluation (ẩn danh) → chuyển sang trang nhận xét. Không có nút bỏ qua.
 export default function EvaluationForm({
   lecturerId,
   subjectId,
   assignmentId,
   groups,
-  skipHref,
 }: {
   lecturerId: string;
   subjectId: string;
   assignmentId: string;
   groups: CriteriaGroup[];
-  skipHref: string;
 }) {
   const { t } = useT();
   const [state, action, pending] = useActionState<FormState, FormData>(submitEvaluation, {});
@@ -86,7 +83,6 @@ export default function EvaluationForm({
       {left > 0 && <p className="form-note flow-hint">{fmt(t.flow.missing, { n: total, left })}</p>}
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
       <div className="flow-actions in-form">
-        <Link href={skipHref} className="pill-btn ghost">{t.flow.skip}</Link>
         <button type="submit" className="pill-btn white" disabled={pending || left > 0}>
           {pending ? t.flow.saving : t.flow.sendForm} <ArrowRightIcon />
         </button>

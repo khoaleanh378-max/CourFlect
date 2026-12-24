@@ -1,6 +1,5 @@
 // src/app/account/password/page.tsx
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import Header from '@/components/Header';
 import BackLink from '@/components/BackLink';
@@ -20,16 +19,18 @@ type Props = { searchParams: Promise<{ first?: string; next?: string }> };
 export default async function PasswordPage({ searchParams }: Props) {
   const [sp, { t }, user] = await Promise.all([searchParams, getDict(), getCurrentUser()]);
   if (!user) redirect('/login?next=/account/password');
+  const first = Boolean(sp.first);
+  const next = safeNext(sp.next);
 
   return (
     <div className="page">
-      <Header />
+      {/* Lần đầu: phía trên chỉ còn logo, không có nút tài khoản và Quay lại. Muốn bỏ qua thì bấm "Để lần sau" ở cuối */}
+      <Header variant={first ? 'bare' : 'default'} />
       <main className="auth">
-        <BackLink href={safeNext(sp.next)} label={t.nav.back} />
+        {!first && <BackLink href={next} label={t.nav.back} />}
         <h1>{t.password.title}</h1>
-        {sp.first && <p className="form-note" role="status">{t.password.first}</p>}
-        <PasswordForm email={user.email ?? ''} />
-        {sp.first && <p className="form-note"><Link href={safeNext(sp.next)}>{t.password.later}</Link></p>}
+        {first && <p className="form-note" role="status">{t.password.first}</p>}
+        <PasswordForm email={user.email ?? ''} laterHref={first ? next : undefined} />
       </main>
     </div>
   );

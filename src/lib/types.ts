@@ -13,6 +13,20 @@ export type Lecturer = {
   tags: Tag[];
 };
 
+/** Phần thông tin đủ để vẽ 1 thẻ giảng viên. */
+export type LecturerSummary = Pick<
+  Lecturer,
+  'id' | 'name' | 'gender' | 'photo_url' | 'department' | 'avg_rating' | 'review_count'
+>;
+
+/** 1 dòng ở trang tìm giảng viên: thẻ + dữ liệu để lọc ngay trong trình duyệt. */
+export type DirectoryEntry = LecturerSummary & {
+  subjectCodes: string[];
+  traits: string[];
+  /** Tên, khoa, môn, đặc điểm gộp lại, viết thường: để tìm theo chữ gõ. */
+  search: string;
+};
+
 export type LecturerStats = {
   avg_rating: number;
   review_count: number;

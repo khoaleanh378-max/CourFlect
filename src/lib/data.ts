@@ -1,9 +1,7 @@
 import { cache } from 'react';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
-import type { Lecturer, LecturerStats, MyReview, Review, Subject, Tag, Trait } from '@/lib/types';
-
-export const PAGE_SIZE = 12;
+import type { DirectoryEntry, Lecturer, LecturerStats, MyReview, Review, Subject, Tag, Trait } from '@/lib/types';
 
 type LecturerRow = Omit<Lecturer, 'avg_rating'> & { avg_rating: number | string | null };
 
@@ -12,33 +10,68 @@ const toLecturer = (r: LecturerRow): Lecturer => ({
   avg_rating: r.avg_rating == null ? null : Number(r.avg_rating),
 });
 
-// Make user input match literally inside ILIKE.
-const escapeLike = (s: string) => s.replace(/[\\%_]/g, '\\$&');
+// API Supabase chỉ trả tối đa 1000 dòng mỗi lượt gọi → đọc tiếp tới khi đủ `count` (dữ liệu hiện tại: 1 lượt là hết).
+async function readAll<T>(
+  read: (from: number, to: number) => PromiseLike<{
+    data: unknown[] | null;
+    count: number | null;
+    error: { message: string } | null;
+  }>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const { data, count, error } = await read(rows.length, rows.length + 999);
+    if (error) throw new Error(error.message);
+    rows.push(...((data ?? []) as T[]));
+    if (!data?.length || rows.length >= (count ?? 0)) return rows;
+  }
+}
 
-// Search, tag filter and pagination all run in Postgres (lecturer_directory view).
-export async function listLecturers({
-  q = '',
-  tag = '',
-  subject = '',
-  page = 1,
-}: { q?: string; tag?: string; subject?: string; page?: number } = {}) {
+type DirectoryRow = LecturerRow & { tag_names: string[]; search_text: string };
+
+// Toàn bộ giảng viên cho trang tìm kiếm. Gửi xuống trình duyệt 1 lần rồi lọc tại chỗ (LecturerBrowser),
+// nên bấm thẻ lọc không phải chờ mạng. Mỗi giảng viên chưa tới 0,5 KB, vài trăm người vẫn nhẹ.
+export async function listDirectory(): Promise<DirectoryEntry[]> {
   const supabase = await createClient();
-  let query = supabase
-    .from('lecturer_directory')
-    .select('*', { count: 'exact' })
-    .order('name');
+  const [rows, picks] = await Promise.all([
+    readAll<DirectoryRow>((from, to) =>
+      supabase
+        .from('lecturer_directory')
+        .select('id, name, gender, photo_url, department, avg_rating, review_count, subjects, tag_names, search_text', { count: 'exact' })
+        .order('name')
+        .order('id')
+        .range(from, to),
+    ),
+    // Đặc điểm sinh viên đã chọn khi viết nhận xét. Cột tag_names chỉ có thẻ admin gán (bảng lecturer_tags),
+    // đang trống, nên nếu chỉ lọc theo nó thì lúc nào cũng ra 0 giảng viên.
+    readAll<{ lecturer_id: string; name: string }>((from, to) =>
+      supabase
+        .from('lecturer_traits')
+        .select('lecturer_id, name', { count: 'exact' })
+        .order('lecturer_id')
+        .order('tag_id')
+        .range(from, to),
+    ),
+  ]);
 
-  const term = q.trim();
-  if (term) query = query.ilike('search_text', `%${escapeLike(term)}%`);
-  if (tag) query = query.contains('tag_names', [tag]);
-  // subjects là cột jsonb dạng [{id, code, name}] → "chứa phần tử có code = ..." (toán tử @> của Postgres)
-  if (subject) query = query.contains('subjects', JSON.stringify([{ code: subject }]));
+  const traitsOf = new Map<string, Set<string>>(rows.map((r) => [r.id, new Set(r.tag_names.map((n) => n.trim()))]));
+  picks.forEach((p) => traitsOf.get(p.lecturer_id)?.add(p.name.trim()));
 
-  const from = (page - 1) * PAGE_SIZE;
-  const { data, count, error } = await query.range(from, from + PAGE_SIZE - 1);
-  if (error) throw new Error(error.message);
-
-  return { lecturers: (data as LecturerRow[]).map(toLecturer), total: count ?? 0 };
+  return rows.map((r) => {
+    const traits = [...(traitsOf.get(r.id) ?? [])];
+    return {
+      id: r.id,
+      name: r.name,
+      gender: r.gender,
+      photo_url: r.photo_url,
+      department: r.department,
+      avg_rating: r.avg_rating == null ? null : Number(r.avg_rating),
+      review_count: r.review_count,
+      subjectCodes: r.subjects.map((s) => s.code),
+      traits,
+      search: [r.search_text, ...traits].join(' ').normalize('NFC').toLowerCase(),
+    };
+  });
 }
 
 export async function getTopRated(limit = 3) {
@@ -71,14 +104,14 @@ export async function getSubjects(): Promise<Subject[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.from('subjects').select('id, code, name').order('code');
   if (error) throw new Error(error.message);
-  return data;
+  return data.map((s) => ({ ...s, name: s.name.trim() })); // vài tên trong DB bị dính dấu xuống dòng ở cuối
 }
 
 export async function getTags(): Promise<Tag[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.from('tags').select('id, name').order('name');
   if (error) throw new Error(error.message);
-  return data;
+  return data.map((x) => ({ ...x, name: x.name.trim() }));
 }
 
 // Reads the anonymous view: reviewers' user ids are never selectable.
