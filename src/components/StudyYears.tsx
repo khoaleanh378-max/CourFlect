@@ -49,7 +49,7 @@ function ClassRow({ c, t }: { c: YearClass; t: Dict }) {
       <span>
         <Link href={`/lecturers/${c.lecturerId}`}>{c.lecturer}</Link> <span className="activity-meta">{c.semester}</span>
       </span>
-      <span className="activity-meta">{c.sent ? `✓ ${t.console.status.sent}` : t.console.status[c.when]}</span>
+      <span className="activity-meta">{t.console.status[c.sent ? 'sent' : c.when]}</span>
       {c.when !== 'next' && (
         <Link href={`/lecturers/${c.lecturerId}/reflect?subject=${c.subject.id}`} className="pill-btn small">
           {form ? t.console.doForm : c.reviewed ? t.console.editReview : t.console.doReview} <ArrowRightIcon />

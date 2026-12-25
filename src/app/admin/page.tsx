@@ -177,7 +177,7 @@ function ModItem({ r, t, locale, reported = false }: { r: ModReview; t: Dict; lo
         <span className="mod-rate">{Number(r.rating).toFixed(1)} ★</span>
         <Link href={`/lecturers/${r.lecturer_id}#review-${r.id}`}>{fmt(t.mod.on, { name: r.lecturer })}</Link>
         <span className={`mood mood-${mood}`}>{t.mod.sentiment[mood]}</span>
-        {r.reports > 0 && <span className="mod-reports">⚑ {plural(t.mod.reports, r.reports)}</span>}
+        {r.reports > 0 && <span className="mod-reports">{plural(t.mod.reports, r.reports)}</span>}
         <time dateTime={r.created_at}>{timeAgo(r.created_at, locale)}</time>
       </div>
       {/* Bình luận là DỮ LIỆU người dùng: React tự escape, không render HTML */}
@@ -223,7 +223,7 @@ function UserRow({ p, tab, actor, lecturers, t }: { p: ProfileRow; tab: Tab; act
     return (
       <div className="admin-row">
         <span className="admin-email">{p.email}</span>
-        <span className="muted">🔒 {t.console.roles[(p.role as Role | null) ?? 'none']}</span>
+        <span className="muted">{t.console.roles[(p.role as Role | null) ?? 'none']}</span>
       </div>
     );
   }
@@ -257,12 +257,10 @@ async function Admins({ t, q, actor }: { t: Dict; q: string; actor: Role | null 
     <>
       <div className="ws-block">
         <h3>{t.owner.createTitle}</h3>
-        <p className="form-note">{t.owner.createHelp}</p>
         <NewAdminForm />
       </div>
       <div className="ws-block">
         <h3>{t.owner.listTitle}</h3>
-        <p className="form-note">{t.owner.listHelp}</p>
         {shown.length === 0 && <p className="empty">{fmt(t.console.noMatch, { q })}</p>}
         {shown.map((p) => <UserRow key={`${p.id}-${p.role}`} p={p} tab="admins" actor={actor} lecturers={lecturers ?? []} t={t} />)}
       </div>
@@ -315,7 +313,7 @@ async function Catalog({ t, q, actor }: { t: Dict; q: string; actor: Role | null
             <input type="hidden" name="id" value={s.id} />
             <input type="hidden" name="is_open" value={String(s.is_open)} />
             <span className="admin-email">{s.name}</span>
-            <span>{s.is_open ? `● ${t.admin.open}` : `○ ${t.admin.closed}`}</span>
+            <span>{s.is_open ? t.admin.open : t.admin.closed}</span>
             <button className="link-btn" type="submit">{s.is_open ? t.admin.doClose : t.admin.doOpen}</button>
           </form>
         ))}
