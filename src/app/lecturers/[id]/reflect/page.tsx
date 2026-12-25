@@ -24,8 +24,8 @@ type Props = {
 };
 
 // Figma trang 6 + 7, là 2 phần RIÊNG: phiếu đánh giá (ẩn danh, gửi riêng) và nhận xét (gửi riêng).
-// Còn phiếu phải điền (môn có phân công ở học kỳ đang mở, chưa gửi) thì hiện phiếu trước, không bỏ qua được;
-// gửi xong (hoặc không có phiếu) mới tới phần nhận xét.
+// Chỉ có các môn sinh viên đã học / đang học với giảng viên này. Lớp ở học kỳ đang mở mà chưa gửi phiếu
+// thì hiện phiếu trước, không bỏ qua được; đã gửi (hoặc môn học kỳ trước) thì vào thẳng phần nhận xét.
 export default async function ReflectPage({ params, searchParams }: Props) {
   const [{ id }, sp, { t }] = await Promise.all([params, searchParams, getDict()]);
   const lecturer = await getLecturer(id);
@@ -35,21 +35,21 @@ export default async function ReflectPage({ params, searchParams }: Props) {
   const back = `/lecturers/${id}/reflect${sp.subject ? `?subject=${encodeURIComponent(sp.subject)}` : ''}`;
   if (!profile) redirect(`/login?next=${encodeURIComponent(back)}`);
 
-  // Môn hợp lệ = môn giảng viên dạy hoặc có phân công ở học kỳ đang mở. Chỉ 1 môn thì chọn luôn.
-  const { subjects, open } = await getReflectSubjects(lecturer);
+  const { subjects, open } = await getReflectSubjects(id);
+  // Chỉ 1 môn thì chọn luôn
   const subject = subjects.find((s) => s.id === sp.subject) ?? (subjects.length === 1 ? subjects[0] : null);
 
-  // Nhiều môn mà chưa chọn → hỏi môn trước
-  if (!subject && subjects.length > 1) {
+  // Nhiều môn mà chưa chọn → hỏi môn trước. Không có môn nào (mở thẳng link) → chưa học thì không đánh giá được
+  if (!subject) {
     return (
       <div className="page">
         <Header variant="bare" />
         <main className="flow">
           <BackLink href={`/lecturers/${id}`} label={t.nav.back} />
-          <p className="flow-kicker">{t.flow.current}</p>
+          <p className="flow-kicker">{subjects.length > 0 && t.flow.current}</p>
           <ReflectHero lecturer={lecturer} subject={null} t={t} hideSubject />
           <section className="flow-choose">
-            <h2>{t.flow.chooseSubject}</h2>
+            <h2>{subjects.length > 0 ? t.flow.chooseSubject : t.lecturer.notTaken}</h2>
             <div className="flow-choose-list">
               {subjects.map((s) => (
                 <Link key={s.id} href={`/lecturers/${id}/reflect?subject=${s.id}`} className="pill-btn">
@@ -64,7 +64,7 @@ export default async function ReflectPage({ params, searchParams }: Props) {
   }
 
   const isStudent = profile.role === 'student';
-  const assignmentId = subject ? (open.find((a) => a.subject.id === subject.id)?.id ?? null) : null;
+  const assignmentId = open.find((c) => c.subject.id === subject.id)?.id ?? null;
   const evaluated = isStudent && assignmentId ? await hasEvaluated(assignmentId) : false;
   const groups = isStudent && assignmentId && !evaluated ? await getCriteriaGroups() : [];
   // Admin tắt hết tiêu chí thì không có gì để điền → coi như không có phiếu, tránh kẹt ở phiếu trống
@@ -80,7 +80,7 @@ export default async function ReflectPage({ params, searchParams }: Props) {
       <main className="flow">
         <BackLink href={`/lecturers/${id}`} label={t.nav.back} />
         <p className="flow-kicker">{t.flow.current}</p>
-        {showForm && subject && assignmentId ? (
+        {showForm && assignmentId ? (
           <>
             {/* Phiếu đánh giá là cho giảng viên nói chung → không hiện môn */}
             <ReflectHero lecturer={lecturer} subject={null} t={t} hideSubject />
@@ -98,7 +98,7 @@ export default async function ReflectPage({ params, searchParams }: Props) {
             <ReviewForm
               lecturerId={id}
               // submit_review chỉ nhận môn có trong lecturer_subjects; môn chỉ có phân công thì để trống môn
-              subjectId={subject && lecturer.subjects.some((s) => s.id === subject.id) ? subject.id : null}
+              subjectId={lecturer.subjects.some((s) => s.id === subject.id) ? subject.id : null}
               tags={tags}
               mine={mine}
             />

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { createClient, getCurrentProfile } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { assignableRoles, isStaff } from '@/lib/roles';
+import { fmt } from '@/i18n/dictionaries';
 import { getDict } from '@/i18n/server';
 
 // Thao tác quản trị. Quyền ghi thật sự do RLS (policy "admin write" dùng is_admin()) bảo vệ:
@@ -97,8 +98,11 @@ export async function createSubject(formData: FormData) {
   const supabase = await adminClient();
   const code = String(formData.get('code') ?? '').trim().toUpperCase().slice(0, 20);
   const name = String(formData.get('name') ?? '').trim().slice(0, 120);
+  const year = Number(formData.get('study_year')); // 1–4, để trống = chưa xếp năm
   if (!code || !name) return done(tab, { message: 'Subject code and name are required' });
-  const { error } = await supabase.from('subjects').insert({ code, name });
+  const { error } = await supabase
+    .from('subjects')
+    .insert({ code, name, study_year: [1, 2, 3, 4].includes(year) ? year : null });
   done(tab, error);
 }
 
@@ -121,6 +125,39 @@ export async function createAssignment(formData: FormData) {
     }
   }
   done(tab, error);
+}
+
+// Thêm sinh viên vào lớp (bảng enrollments, RLS "admin write"). Chỉ người có tên trong lớp mới gửi phiếu và nhận xét được.
+// Mỗi mục cách nhau bằng khoảng trắng hoặc dấu phẩy: MSSV, email, hoặc năm nhập học (2023 = cả khoá 2023).
+export async function enrollStudents(formData: FormData) {
+  const tab = tabOf(formData, 'catalog');
+  const supabase = await adminClient();
+  const { t } = await getDict();
+  const assignmentId = String(formData.get('assignment_id') ?? '');
+  const items = new Set(String(formData.get('students') ?? '').toLowerCase().split(/[\s,;]+/).filter(Boolean));
+  if (!uuid.safeParse(assignmentId).success || items.size === 0) return done(tab, { message: t.admin.enrollEmpty });
+
+  const { data: students, error } = await supabase.from('profiles').select('id, email, entry_year').eq('role', 'student');
+  if (error) return done(tab, error);
+
+  const ids = new Set<string>();
+  const missing: string[] = [];
+  for (const item of items) {
+    const found = students.filter((p) => {
+      const email = String(p.email).toLowerCase();
+      return item === email || item === email.split('@')[0] || item === String(p.entry_year);
+    });
+    if (found.length === 0) missing.push(item);
+    found.forEach((p) => ids.add(p.id));
+  }
+  if (ids.size > 0) {
+    const { error: failed } = await supabase.from('enrollments').upsert(
+      [...ids].map((student_id) => ({ student_id, assignment_id: assignmentId })),
+      { onConflict: 'student_id,assignment_id', ignoreDuplicates: true }, // đã có tên thì bỏ qua
+    );
+    if (failed) return done(tab, failed);
+  }
+  done(tab, missing.length > 0 ? { message: fmt(t.admin.enrollMissing, { list: missing.slice(0, 20).join(', ') }) } : null);
 }
 
 // Chạy PhoBERT cho các review có bình luận nhưng chưa có nhãn (server free hay ngủ nên có thể lỗi lần đầu).

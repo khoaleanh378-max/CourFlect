@@ -39,6 +39,7 @@ export async function submitEvaluation(_prev: FormState, formData: FormData): Pr
     p_comment: '',
   });
   if (error && !error.message.includes('đã đánh giá')) {
+    if (error.message.includes('không học lớp')) return { error: t.evaluate.notEnrolled };
     if (error.code === '42501') return { error: t.evaluate.notStudent };
     if (error.message.includes('Học kỳ')) return { error: t.evaluate.closed };
     if (error.message.includes('không hợp lệ')) return { error: t.evaluate.invalid };
@@ -67,7 +68,8 @@ const reviewSchema = (t: Dict) =>
   });
 
 function reviewError(t: Dict, error: { code?: string; message: string }) {
-  if (error.code === '42501') return t.errors.notAllowed;
+  // RLS từ chối: chưa học môn này với giảng viên (has_studied) hoặc email không phải của trường
+  if (error.code === '42501') return t.errors.notTaken;
   if (error.message.startsWith('Choose up to 5 traits')) return t.errors.tooManyTraits;
   if (error.message.startsWith('Pick a subject')) return t.errors.wrongSubject;
   if (error.message.startsWith('You are posting too fast')) return t.errors.tooFast;

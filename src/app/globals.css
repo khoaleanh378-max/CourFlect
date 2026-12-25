@@ -633,6 +633,29 @@ button.account { padding: 0; border: 0; background: none; cursor: pointer; displ
 .activity a:hover { text-decoration: underline; }
 .activity-meta { color: var(--ink-soft); font-size: 2rem; }
 
+/* Môn học theo năm: mỗi năm 1 khung đóng/mở. Cột trái là môn, cột phải là lớp (giảng viên, trạng thái, nút) */
+.years { display: grid; gap: 1.2rem; margin-left: 5rem; }
+.year { border: 1px solid var(--line-soft); border-radius: 0.4rem; }
+.year > summary {
+  display: flex; align-items: center; gap: 1.2rem; padding: 1.2rem 3rem; cursor: pointer; list-style: none;
+  font-size: 2.6rem; font-weight: 700;
+}
+.year > summary::-webkit-details-marker { display: none; }
+.year > summary .chev { transition: transform 0.15s; }
+.year[open] > summary .chev { transform: rotate(90deg); }
+.year-now { padding: 0.1rem 1.4rem; border-radius: 999px; background: var(--cyan-badge); font-size: 1.8rem; }
+.year-count { margin-left: auto; color: var(--ink-soft); font-size: 2rem; font-weight: 400; }
+.year-list { padding: 0 3rem 1rem; }
+.year-list > li {
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 0.6rem 2.4rem; align-items: center;
+  padding: 1rem 0; border-top: 1px solid var(--line-soft);
+}
+.year-classes { display: grid; gap: 0.8rem; }
+.year-classes > li { display: grid; grid-template-columns: minmax(0, 1fr) 14rem 19rem; gap: 0.4rem 2rem; align-items: center; min-height: 4rem; }
+.year-classes a:not(.pill-btn) { text-decoration: none; }
+.year-classes a:not(.pill-btn):hover { text-decoration: underline; }
+.year-classes .pill-btn { justify-self: end; }
+
 /* Workspace: menu trái + khung nội dung */
 .workspace { display: grid; grid-template-columns: 26.1rem minmax(0, 1fr); gap: 1rem; align-items: start; margin-left: 2rem; }
 .ws-tabs { display: grid; padding: 1rem; border: 1px solid var(--line-soft); border-radius: 0.4rem; }
@@ -648,6 +671,7 @@ button.account { padding: 0; border: 0; background: none; cursor: pointer; displ
 .ws-block h3 { font-size: 2.8rem; font-weight: 700; }
 .admin-row { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; }
 .admin-row input, .admin-row select { width: auto; flex: 1 1 18rem; }
+.admin-row textarea { flex: 1 1 100%; }
 .admin-row .num-field { flex: 0 0 10rem; }
 .admin-email { flex: 1 1 26rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .admin-list { display: grid; gap: 0.4rem; padding-left: 2rem; list-style: disc; }
@@ -717,7 +741,7 @@ button.account { padding: 0; border: 0; background: none; cursor: pointer; displ
   .flow-hint, .flow .form-error, .crit-panel ~ .flow-actions, .flow-actions.in-form { margin-left: 0; margin-right: 0; }
   .console-top { grid-template-columns: 20rem minmax(0, 1fr); margin-left: 0; }
   .console-aside { grid-column: 1 / -1; min-height: 0; }
-  .console-h, .console-box { margin-left: 0; }
+  .console-h, .console-box, .years { margin-left: 0; }
   .workspace { grid-template-columns: 1fr; margin-left: 0; }
   .ws-tabs { grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); }
 }
@@ -741,6 +765,11 @@ button.account { padding: 0; border: 0; background: none; cursor: pointer; displ
   .console { padding: 1rem 2rem 0; }
   .console-top { grid-template-columns: 1fr; }
   .console-avatar { width: 18rem; }
+  .year > summary, .year-list { padding-left: 1.6rem; padding-right: 1.6rem; }
+  .year-list > li { grid-template-columns: 1fr; }
+  .year-subject { font-weight: 700; }
+  .year-classes > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .year-classes > li > span:first-child { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 

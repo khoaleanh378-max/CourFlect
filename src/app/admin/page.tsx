@@ -10,6 +10,7 @@ import NewAdminForm from '@/components/NewAdminForm';
 import { createClient, getCurrentProfile, getCurrentUser } from '@/lib/supabase/server';
 import { getModerationData, getSentimentByLecturer, hit, type ModReview } from '@/lib/moderation';
 import { countReviewSentiment } from '@/lib/sentiment';
+import { semesterKey } from '@/lib/reflect';
 import { accountName } from '@/lib/format';
 import { assignableRoles, canEditUser, isStaff, type Role } from '@/lib/roles';
 import { timeAgo } from '@/lib/time';
@@ -22,6 +23,7 @@ import {
   createSemester,
   createSubject,
   deleteReview,
+  enrollStudents,
   keepReview,
   reanalyzeSentiment,
   setMinEvaluations,
@@ -191,8 +193,14 @@ type AssignmentRow = {
   id: string;
   lecturers: { name: string } | null;
   subjects: { code: string } | null;
-  semesters: { name: string } | null;
+  semesters: { name: string; is_open: boolean } | null;
+  enrollments?: { count: number }[];
 };
+
+// Học kỳ mới nhất lên đầu, trong 1 học kỳ thì theo tên giảng viên
+const byNewest = (a: AssignmentRow, b: AssignmentRow) =>
+  semesterKey(b.semesters?.name ?? '').localeCompare(semesterKey(a.semesters?.name ?? '')) ||
+  (a.lecturers?.name ?? '').localeCompare(b.lecturers?.name ?? '', 'vi');
 
 type LecturerOpt = { id: string; name: string };
 
@@ -254,9 +262,9 @@ async function Catalog({ t, q, actor }: { t: Dict; q: string; actor: Role | null
   const [profiles, lecturers, subjects, semesters, assignments, evaluations] = await Promise.all([
     supabase.from('profiles').select('id, email, role, lecturer_id').order('email'),
     supabase.from('lecturers').select('id, name').order('name'),
-    supabase.from('subjects').select('id, code, name').order('code'),
+    supabase.from('subjects').select('id, code, name, study_year').order('code'),
     supabase.from('semesters').select('id, name, is_open').order('name'),
-    supabase.from('teaching_assignments').select('id, lecturers(name), subjects(code), semesters(name)'),
+    supabase.from('teaching_assignments').select('id, lecturers(name), subjects(code), semesters(name, is_open), enrollments(count)'),
     // Chỉ đếm số phiếu theo phân công; bảng phiếu không có user_id
     supabase.from('evaluations').select('assignment_id'),
   ]);
@@ -267,10 +275,12 @@ async function Catalog({ t, q, actor }: { t: Dict; q: string; actor: Role | null
   const shownProfiles = ((profiles.data ?? []) as ProfileRow[]).filter((p) =>
     hit(q, p.email, p.role, p.lecturer_id ? lecName.get(p.lecturer_id) : null),
   );
-  const shownSemesters = (semesters.data ?? []).filter((s) => hit(q, s.name));
+  const allSemesters = (semesters.data ?? []).sort((a, b) => semesterKey(b.name).localeCompare(semesterKey(a.name))); // mới nhất trước
+  const shownSemesters = allSemesters.filter((s) => hit(q, s.name));
   const shownLecturers = (lecturers.data ?? []).filter((l) => hit(q, l.name));
   const shownSubjects = (subjects.data ?? []).filter((s) => hit(q, s.code, s.name));
-  const shownAssignments = ((assignments.data ?? []) as unknown as AssignmentRow[]).filter((a) =>
+  const allAssignments = ((assignments.data ?? []) as unknown as AssignmentRow[]).sort(byNewest);
+  const shownAssignments = allAssignments.filter((a) =>
     hit(q, a.lecturers?.name, a.subjects?.code, a.semesters?.name),
   );
 
@@ -321,11 +331,23 @@ async function Catalog({ t, q, actor }: { t: Dict; q: string; actor: Role | null
 
       <div className="ws-block">
         <h3>{t.admin.subjects}</h3>
-        <p className="form-note">{shownSubjects.map((s) => `${s.code} ${s.name}`).join(' · ')}</p>
+        {[1, 2, 3, 4, null].map((year) => {
+          const list = shownSubjects.filter((s) => s.study_year === year);
+          return list.length > 0 && (
+            <p key={year ?? 'none'} className="form-note">
+              <strong>{year ? fmt(t.console.year, { n: year }) : t.admin.noYear}:</strong>{' '}
+              {list.map((s) => `${s.code} ${s.name.trim()}`).join(' · ')}
+            </p>
+          );
+        })}
         <form action={createSubject} className="admin-row">
           <TabInput tab="catalog" />
           <input name="code" required maxLength={20} placeholder={t.admin.subjectCode} aria-label={t.admin.subjectCode} />
           <input name="name" required maxLength={120} placeholder={t.admin.subjectName} aria-label={t.admin.subjectName} />
+          <select name="study_year" defaultValue="" aria-label={t.console.years}>
+            <option value="">{t.admin.noYear}</option>
+            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{fmt(t.console.year, { n })}</option>)}
+          </select>
           <button className="pill-btn small" type="submit">{t.admin.addSubject}</button>
         </form>
       </div>
@@ -339,7 +361,9 @@ async function Catalog({ t, q, actor }: { t: Dict; q: string; actor: Role | null
             {shownAssignments.map((a) => (
               <li key={a.id}>
                 {a.lecturers?.name} · {a.subjects?.code} · {a.semesters?.name} ·{' '}
-                <span className="muted">{plural(t.admin.evaluations, counts.get(a.id) ?? 0)}</span>
+                <span className="muted">
+                  {plural(t.admin.students, a.enrollments?.[0]?.count ?? 0)} · {plural(t.admin.evaluations, counts.get(a.id) ?? 0)}
+                </span>
               </li>
             ))}
           </ul>
@@ -352,10 +376,20 @@ async function Catalog({ t, q, actor }: { t: Dict; q: string; actor: Role | null
           <select name="subject_id" required aria-label={t.admin.subjects}>
             {subjects.data?.map((s) => <option key={s.id} value={s.id}>{s.code} {s.name}</option>)}
           </select>
-          <select name="semester_id" required aria-label={t.admin.semesters}>
-            {semesters.data?.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          <select name="semester_id" required aria-label={t.admin.semesters} defaultValue={allSemesters.find((s) => s.is_open)?.id}>
+            {allSemesters.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           <button className="pill-btn small" type="submit">{t.admin.addAssignment}</button>
+        </form>
+        <form action={enrollStudents} className="admin-row">
+          <TabInput tab="catalog" />
+          <select name="assignment_id" required aria-label={t.admin.assignments}>
+            {allAssignments.map((a) => (
+              <option key={a.id} value={a.id}>{a.lecturers?.name} · {a.subjects?.code} · {a.semesters?.name}</option>
+            ))}
+          </select>
+          <textarea name="students" required rows={2} maxLength={5000} placeholder={t.admin.enrollHint} aria-label={t.admin.enrollHint} />
+          <button className="pill-btn small" type="submit">{t.admin.enroll}</button>
         </form>
       </div>
     </>
@@ -430,7 +464,7 @@ type ResultRow = { avg_score: number | string; evaluation_count: number };
 async function Results({ t, q }: { t: Dict; q: string }) {
   const supabase = await createClient();
   const [{ data: assignments }, { data: setting }, { data: evaluations }, sentiment] = await Promise.all([
-    supabase.from('teaching_assignments').select('id, lecturers(name), subjects(code), semesters(name)'),
+    supabase.from('teaching_assignments').select('id, lecturers(name), subjects(code), semesters(name, is_open)'),
     supabase.from('app_settings').select('value').eq('key', 'min_evaluations_to_show').maybeSingle(),
     supabase.from('evaluations').select('assignment_id'),
     getSentimentByLecturer().catch(() => null),
@@ -441,7 +475,10 @@ async function Results({ t, q }: { t: Dict; q: string }) {
 
   const rows = await Promise.all(
     ((assignments ?? []) as unknown as AssignmentRow[])
+      // Lớp của học kỳ cũ mà không có phiếu nào thì không có gì để xem
+      .filter((a) => a.semesters?.is_open || counts.has(a.id))
       .filter((a) => hit(q, a.lecturers?.name, a.subjects?.code, a.semesters?.name))
+      .sort(byNewest)
       .map(async (a) => {
       // Hàm SQL tự trả rỗng khi chưa đủ số phiếu tối thiểu
       const { data } = await supabase.rpc('get_assignment_results', { p_assignment_id: a.id });

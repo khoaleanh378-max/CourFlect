@@ -4,7 +4,7 @@ import Header from '@/components/Header';
 import { LecturerImage, LecturerTop, SimilarList, SubjectsBox } from '@/components/LecturerHero';
 import ReviewSection from '@/components/ReviewSection';
 import { getLecturer, getLecturerStats, getMyReview, getReviews, getSimilar } from '@/lib/data';
-import { getCurrentUser } from '@/lib/supabase/server';
+import { getCurrentProfile, getCurrentUser } from '@/lib/supabase/server';
 import { getReflectSubjects } from '@/lib/reflect';
 import { getDict } from '@/i18n/server';
 
@@ -22,7 +22,7 @@ export default async function LecturerPage({ params, searchParams }: Props) {
   const [lecturer, { locale, t }] = await Promise.all([getLecturer(id), getDict()]);
   if (!lecturer) notFound();
 
-  const user = await getCurrentUser();
+  const [user, profile] = await Promise.all([getCurrentUser(), getCurrentProfile()]);
   const signedIn = Boolean(user);
 
   const [stats, similar, reviews, mine, reflect] = await Promise.all([
@@ -30,7 +30,7 @@ export default async function LecturerPage({ params, searchParams }: Props) {
     getSimilar(lecturer),
     getReviews(id, signedIn),
     signedIn ? getMyReview(id) : Promise.resolve(null),
-    signedIn ? getReflectSubjects(lecturer) : Promise.resolve(null),
+    signedIn ? getReflectSubjects(id) : Promise.resolve(null),
   ]);
 
   return (
@@ -41,7 +41,7 @@ export default async function LecturerPage({ params, searchParams }: Props) {
         <LecturerTop lecturer={lecturer} t={t} />
         <LecturerImage lecturer={lecturer} t={t} />
         <SubjectsBox lecturer={lecturer} t={t} />
-        <ReviewSection lecturer={lecturer} reflectSubjects={reflect?.subjects ?? lecturer.subjects} stats={stats} reviews={reviews} mine={mine} signedIn={signedIn} t={t} locale={locale} />
+        <ReviewSection lecturer={lecturer} mySubjects={reflect?.subjects ?? []} isStudent={profile?.role === 'student'} stats={stats} reviews={reviews} mine={mine} signedIn={signedIn} t={t} locale={locale} />
         <SimilarList similar={similar} t={t} />
       </main>
     </div>
