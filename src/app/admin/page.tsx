@@ -7,6 +7,7 @@ import ConsoleTop from '@/components/ConsoleTop';
 import ConfirmButton from '@/components/ConfirmButton';
 import SentimentCharts from '@/components/SentimentCharts';
 import NewAdminForm from '@/components/NewAdminForm';
+import PendingButton from '@/components/PendingButton';
 import { createClient, getCurrentProfile, getCurrentUser } from '@/lib/supabase/server';
 import { getModerationData, getSentimentByLecturer, hit, type ModReview } from '@/lib/moderation';
 import { countReviewSentiment } from '@/lib/sentiment';
@@ -107,22 +108,34 @@ export default async function AdminPage({ searchParams }: Props) {
 const TabInput = ({ tab }: { tab: Tab }) => <input type="hidden" name="tab" value={tab} />;
 
 // ---------------- Review moderation ----------------
+// Mã lỗi từ analyzePending (lib/sentiment.ts) → câu giải thích cho admin
+function aiReason(t: Dict, code: string) {
+  const e = t.admin.aiError;
+  if (/^5\d\d$/.test(code)) return fmt(e.down, { code });
+  if (/^4\d\d$/.test(code)) return fmt(e.address, { code });
+  return code === 'timeout' ? e.timeout : code === 'network' ? e.network : e.other;
+}
+
 async function Moderation({ t, locale, ai, q }: { t: Dict; locale: Locale; ai?: string; q: string }) {
   // Cần SUPABASE_SECRET_KEY (server-only). Thiếu thì báo rõ, các tab khác vẫn chạy.
   const [data, counts] = await Promise.all([
     getModerationData(q).catch(() => null),
     countReviewSentiment().catch(() => null),
   ]);
-  const [aiOk, aiFailed] = (ai ?? '').split('-');
+  // Kết quả lần bấm vừa rồi: "3" = xong 3 review, "0-503" = dừng vì PhoBERT trả lỗi HTTP 503
+  const [aiOk = '', aiCode] = (ai ?? '').split('-');
 
   return (
     <>
       <div className="ws-block">
         <h3>{t.admin.ai}</h3>
         {counts && <p className="form-note">{fmt(t.admin.aiStatus, counts)}</p>}
-        {ai && <p className="form-note" role="status">{fmt(t.admin.aiDone, { ok: aiOk ?? 0, failed: aiFailed ?? 0 })}</p>}
+        {/^\d+$/.test(aiOk) && (!aiCode || aiOk !== '0') && (
+          <p className="form-note" role="status">{plural(t.admin.aiDone, Number(aiOk))}</p>
+        )}
+        {aiCode && <p className="form-error" role="alert">{aiReason(t, aiCode)}</p>}
         <form action={reanalyzeSentiment}>
-          <button className="pill-btn small" type="submit">{t.admin.aiRetry}</button>
+          <PendingButton label={t.admin.aiRetry} pendingLabel={t.admin.aiRunning} />
         </form>
       </div>
 

@@ -80,7 +80,8 @@ async function callGradio(base: string, text: string, signal: AbortSignal): Prom
     const data = JSON.parse(dataLine?.slice(5).trim() ?? 'null') as unknown[];
     return (data?.[0] ?? {}) as Prediction; // output gr.JSON → {"label", "score"}
   }
-  throw new Error('Gradio endpoint /predict not found. Check PHOBERT_API_URL.');
+  // Hay gặp khi quên đặt PHOBERT_API_MODE=fastapi: server FastAPI không có đường dẫn của Gradio
+  throw new Error('PhoBERT HTTP 404: no Gradio endpoint here. Check PHOBERT_API_URL and PHOBERT_API_MODE.');
 }
 
 // Gọi API 1 câu. Có timeout + thử lại (backoff 2s, 4s) vì Space có thể đang ngủ.
@@ -110,8 +111,18 @@ export async function analyzeText(text: string): Promise<{ label: Sentiment; sco
   throw lastError;
 }
 
-// Phân tích 1 review theo id. Không ném lỗi ra ngoài: lỗi → sentiment để trống, admin bấm "Phân tích lại" sau.
-export async function analyzeReview(id: string): Promise<boolean> {
+// Rút lỗi thành mã ngắn để trang admin nói rõ vì sao: số HTTP ("503"), "timeout", "network" hoặc "other"
+function failureCode(e: unknown): string {
+  if (!(e instanceof Error)) return 'other';
+  const http = /^PhoBERT HTTP (\d{3})\b/.exec(e.message);
+  if (http) return http[1];
+  if (e.name === 'TimeoutError') return 'timeout'; // AbortSignal.timeout hết giờ
+  return e.message === 'fetch failed' ? 'network' : 'other'; // fetch failed: sai tên miền hoặc không có server nào ở đó
+}
+
+// Phân tích 1 review theo id, trả về null nếu xong hoặc mã lỗi. Không ném lỗi ra ngoài:
+// lỗi → sentiment để trống, admin bấm "Phân tích các review đang chờ" sau.
+export async function analyzeReview(id: string): Promise<string | null> {
   try {
     const db = createAdminClient();
     // Xoá nhãn cũ trước: sinh viên có thể vừa sửa bình luận, nhãn cũ không còn đúng nữa
@@ -122,7 +133,7 @@ export async function analyzeReview(id: string): Promise<boolean> {
       .select('comment')
       .maybeSingle();
     if (error) throw new Error(error.message);
-    if (!row?.comment?.trim()) return true; // review chỉ chấm sao, không có gì để phân tích
+    if (!row?.comment?.trim()) return null; // review chỉ chấm sao, không có gì để phân tích
 
     const { label, score } = await analyzeText(row.comment);
     // Chỉ ghi nếu bình luận vẫn y nguyên: bị sửa trong lúc chờ AI thì lần gọi sau sẽ lo
@@ -132,15 +143,16 @@ export async function analyzeReview(id: string): Promise<boolean> {
       .eq('id', id)
       .eq('comment', row.comment);
     if (saveError) throw new Error(saveError.message);
-    return true;
+    return null;
   } catch (e) {
     console.error('[sentiment] PhoBERT failed', e instanceof Error ? e.message : e);
-    return false;
+    return failureCode(e);
   }
 }
 
 // Chạy cho các review có bình luận nhưng chưa có nhãn (nút ở trang admin). Tuần tự để không dồn tải lên server free.
-export async function analyzePending(limit = 20): Promise<{ ok: number; failed: number }> {
+// code = lý do dừng giữa chừng (null nếu làm hết).
+export async function analyzePending(limit = 20): Promise<{ ok: number; code: string | null }> {
   if (!process.env.PHOBERT_API_URL) throw new Error('Missing PHOBERT_API_URL');
   const { data, error } = await createAdminClient()
     .from('reviews')
@@ -151,15 +163,12 @@ export async function analyzePending(limit = 20): Promise<{ ok: number; failed: 
   if (error) throw new Error(error.message);
 
   let ok = 0;
-  let failed = 0;
   for (const { id } of data ?? []) {
-    if (await analyzeReview(id)) ok++;
-    else {
-      failed++;
-      break; // PhoBERT đang không gọi được: dừng luôn, khỏi bắt admin chờ hết danh sách
-    }
+    const code = await analyzeReview(id);
+    if (code) return { ok, code }; // PhoBERT đang không gọi được: dừng luôn, khỏi bắt admin chờ hết danh sách
+    ok++;
   }
-  return { ok, failed };
+  return { ok, code: null };
 }
 
 // Số review đã có nhãn / còn chờ, cho trang admin (chỉ đếm, không đọc nội dung hay người viết).

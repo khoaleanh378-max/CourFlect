@@ -165,7 +165,7 @@ export async function reanalyzeSentiment() {
   const tab = 'moderation';
   await adminClient(); // chỉ admin được bấm
   const { analyzePending } = await import('@/lib/sentiment');
-  let result: { ok: number; failed: number };
+  let result: { ok: number; code: string | null };
   try {
     result = await analyzePending();
   } catch (e) {
@@ -173,7 +173,7 @@ export async function reanalyzeSentiment() {
     return done(tab, { message: e instanceof Error ? e.message : 'PhoBERT error' });
   }
   revalidatePath('/admin');
-  redirect(`/admin?tab=moderation&ai=${result.ok}-${result.failed}`);
+  redirect(`/admin?tab=moderation&ai=${result.ok}${result.code ? `-${result.code}` : ''}`);
 }
 
 // ---------- Tab "Review moderation" ----------

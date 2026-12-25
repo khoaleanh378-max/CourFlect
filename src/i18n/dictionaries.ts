@@ -228,7 +228,15 @@ export const en = {
     ai: 'Sentiment analysis (PhoBERT)',
     aiStatus: 'Reviews analyzed: {analyzed} · Waiting: {pending}',
     aiRetry: 'Analyze waiting reviews',
-    aiDone: 'Done: {ok} analyzed, {failed} still failing.',
+    aiRunning: 'Analyzing…',
+    aiDone: { one: '{n} review analyzed.', other: '{n} reviews analyzed.' } as Plural,
+    aiError: {
+      down: 'The PhoBERT service is failing or suspended (HTTP {code}). Check it on Render.',
+      address: 'The PhoBERT address is wrong or refused the request (HTTP {code}). Check PHOBERT_API_URL and PHOBERT_API_MODE.',
+      timeout: 'PhoBERT did not answer in time. It may still be waking up, so try again in a minute.',
+      network: 'Could not connect to PhoBERT. Check PHOBERT_API_URL.',
+      other: 'Something failed during the analysis. See the server log.',
+    },
   },
   login: {
     title: 'Login',
@@ -626,7 +634,15 @@ export const vi: Dict = {
     ai: 'Phân tích cảm xúc (PhoBERT)',
     aiStatus: 'Review đã phân tích: {analyzed} · Đang chờ: {pending}',
     aiRetry: 'Phân tích các review đang chờ',
-    aiDone: 'Xong: {ok} review đã phân tích, {failed} review bị lỗi.',
+    aiRunning: 'Đang phân tích…',
+    aiDone: { one: 'Vừa phân tích xong {n} review.', other: 'Vừa phân tích xong {n} review.' },
+    aiError: {
+      down: 'Dịch vụ PhoBERT đang hỏng hoặc bị tạm dừng (HTTP {code}). Hãy kiểm tra trên Render.',
+      address: 'Địa chỉ PhoBERT sai hoặc từ chối yêu cầu (HTTP {code}). Hãy kiểm tra PHOBERT_API_URL và PHOBERT_API_MODE.',
+      timeout: 'PhoBERT chưa trả lời kịp, có thể đang khởi động. Hãy bấm lại sau 1 phút.',
+      network: 'Không kết nối được tới PhoBERT. Hãy kiểm tra PHOBERT_API_URL.',
+      other: 'Có lỗi khi phân tích. Xem log của server để biết chi tiết.',
+    },
   },
   login: {
     title: 'Đăng nhập',
