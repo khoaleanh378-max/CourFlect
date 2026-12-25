@@ -9,7 +9,8 @@ import { ArrowRightIcon } from './Icons';
 // (hoặc nút bắt đầu đánh giá), rồi khung chứa các thẻ review.
 export default function ReviewSection({
   lecturer,
-  reflectSubjects,
+  mySubjects,
+  isStudent,
   stats,
   reviews,
   mine,
@@ -18,7 +19,8 @@ export default function ReviewSection({
   locale,
 }: {
   lecturer: Lecturer;
-  reflectSubjects: Subject[];
+  mySubjects: Subject[]; // môn người đang xem đã học / đang học với giảng viên này
+  isStudent: boolean;
   stats: LecturerStats | null;
   reviews: Review[];
   mine: MyReview | null;
@@ -31,7 +33,7 @@ export default function ReviewSection({
   if (stats?.would_take_again_pct != null) extras.push(fmt(t.lecturer.wouldTakeAgain, { pct: stats.would_take_again_pct }));
   const base = `/lecturers/${lecturer.id}/reflect`;
   // public_reviews chỉ có mã môn → tra tên môn để thẻ review hiện tên thay vì mã
-  const subjectNames = new Map([...lecturer.subjects, ...reflectSubjects].map((s) => [s.code, s.name]));
+  const subjectNames = new Map([...lecturer.subjects, ...mySubjects].map((s) => [s.code, s.name]));
 
   return (
     <section className="reviews" id="reviews">
@@ -45,29 +47,23 @@ export default function ReviewSection({
         )}
       </div>
 
-      {signedIn ? (
-        <div className="reflect-cta">
-          {/* Mỗi môn 1 nút: luồng đánh giá cần biết môn để tìm phiếu của học kỳ đang mở */}
-          {reflectSubjects.length > 0 ? (
-            <>
-              <span>{mine ? t.lecturer.updateReview : t.flow.chooseSubject}</span>
-              {reflectSubjects.map((s) => (
-                <Link key={s.id} href={`${base}?subject=${s.id}`} className="pill-btn small">
-                  {s.name} <ArrowRightIcon />
-                </Link>
-              ))}
-            </>
-          ) : (
-            <Link href={base} className="pill-btn small">
-              {mine ? t.lecturer.updateReview : t.lecturer.writeReview} <ArrowRightIcon />
-            </Link>
-          )}
-        </div>
-      ) : (
+      {!signedIn ? (
         <p className="signin-line">
           <Link href={`/login?next=/lecturers/${lecturer.id}`}><strong>{t.lecturer.signInLead}</strong></Link>
           {t.lecturer.signInRest}
         </p>
+      ) : mySubjects.length > 0 ? (
+        <div className="reflect-cta">
+          {/* Mỗi môn 1 nút: luồng đánh giá cần biết môn để tìm phiếu của học kỳ đang mở */}
+          <span>{mine ? t.lecturer.updateReview : t.flow.chooseSubject}</span>
+          {mySubjects.map((s) => (
+            <Link key={s.id} href={`${base}?subject=${s.id}`} className="pill-btn small">
+              {s.name} <ArrowRightIcon />
+            </Link>
+          ))}
+        </div>
+      ) : (
+        isStudent && <p className="signin-line">{t.lecturer.notTaken}</p>
       )}
 
       <div className="review-panel">

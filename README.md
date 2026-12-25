@@ -44,6 +44,7 @@ Deploy on Vercel: import the repo and set the same env vars (`NEXT_PUBLIC_SITE_U
 | Only your own review rows are writable | RLS policies on `reviews` |
 | Only university emails may review | `email_allowed()` + `allowed_email_domains` |
 | Reviews are anonymous | The app reads the `public_reviews` view (no `user_id`) |
+| Only classes you take: evaluate and review | `enrollments` table; `has_studied()` in the `reviews` policies; check inside `submit_evaluation` (`db/005_enrollments.sql`) |
 | Max 10 new reviews per user per hour | `reviews_rate_limit` trigger |
 | Search, tag filter, pagination | In the browser (`LecturerBrowser.tsx`), over data loaded once from the `lecturer_directory` and `lecturer_traits` views |
 | Input shape (rating 1-5, comment length) | Zod in `lecturers/[id]/actions.ts` and DB `check` constraints |
@@ -89,11 +90,28 @@ Check your university's ethics requirements for collecting reviews about named s
 | Trang chủ | `/` | Figma 1 |
 | Đăng nhập | `/login` | Figma 2. Không có tự đăng ký; "Forgot password?" hướng dẫn liên hệ admin |
 | Tìm giảng viên | `/reflect` | Figma 3. Chọn được nhiều môn (`?subject=MÃ&subject=MÃ`) và nhiều đặc điểm (`&tag=`). Tải danh sách 1 lần rồi lọc ngay trong trình duyệt (`LecturerBrowser.tsx`) |
-| Trang giảng viên | `/lecturers/[id]` | Figma 4. Nút theo từng môn để bắt đầu đánh giá |
-| Đánh giá 2 bước | `/lecturers/[id]/reflect?subject=` | Figma 6 → 7. Bước 1 = phiếu tiêu chí (`submit_evaluation`, ẩn danh), bước 2 = nhận xét (`submit_review`) → PhoBERT chạy nền |
-| Trang cá nhân | `/me` | Figma 5. Việc cần đánh giá + hoạt động gần đây |
+| Trang giảng viên | `/lecturers/[id]` | Figma 4. Mỗi môn mình học với giảng viên này là 1 nút để bắt đầu đánh giá |
+| Đánh giá 2 bước | `/lecturers/[id]/reflect?subject=` | Figma 6 → 7. Bước 1 = phiếu tiêu chí (`submit_evaluation`, ẩn danh), bước 2 = nhận xét (`submit_review`) → PhoBERT chạy nền. Đã gửi phiếu, hoặc môn của học kỳ trước, thì vào thẳng bước 2 |
+| Trang cá nhân | `/me` | Figma 5. Việc cần đánh giá, "Sinh viên năm N" (môn của từng năm, học với ai), hoạt động gần đây |
 | Trang quản trị | `/admin?tab=` | Figma 8. `dashboard` (mặc định, mở ngay khi admin đăng nhập), `moderation`, `catalog`, `form`, `results`, `admins` (chỉ owner) |
 
 Tỉ lệ: mọi kích thước viết theo px của Figma / 10 (rem). Đổi `--scale` đầu `src/app/globals.css` (mặc định 0.85) để phóng to/thu nhỏ cả trang.
 
 Tab "Review moderation" và nút phân tích PhoBERT cần `SUPABASE_SECRET_KEY` (chỉ ở server, trong `.env.local`).
+
+## Năm học và danh sách lớp (25/12/2026)
+
+| Cột / bảng | Ý nghĩa |
+|---|---|
+| `subjects.study_year` | Môn thuộc năm thứ mấy của chương trình (1–4) |
+| `profiles.entry_year` | Khoá, tự đọc từ MSSV trong email. Năm thứ mấy = năm học hiện tại − khoá + 1, năm học tính từ tháng 8 |
+| `enrollments` | Danh sách lớp: sinh viên nào học phân công (giảng viên + môn + học kỳ) nào |
+
+Chạy theo thứ tự `db/005_enrollments.sql` → `db/006_seed_enrollments.sql` → mới gộp code. Bỏ 006 thì chưa ai có lớp nên chưa ai đánh giá được.
+Danh sách "ai dạy môn nào" trong 006 là dữ liệu mẫu: sửa trước khi chạy, vì chạy lại chỉ thêm chứ không bỏ dòng cũ.
+
+Sinh viên không có tên trong lớp thì không gửi phiếu và không nhận xét được. Có 2 cách thêm:
+- Trang quản trị → "Giảng viên & môn học" → "Thêm sinh viên vào lớp": nhập MSSV, email, hoặc `2023` để thêm cả khoá 2023.
+- Chạy lại 006: mọi tài khoản mới được xếp đủ lớp theo khoá.
+
+Lớp nên có từ 5 sinh viên trở lên: admin xem được danh sách lớp và từng phiếu (không tên), lớp quá ít người thì đoán được phiếu của ai.
