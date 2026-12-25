@@ -192,7 +192,7 @@ export default function ReflectFlow({
           </div>
 
           {state.error && state.step !== 1 && <p className="form-error" role="alert">{state.error}</p>}
-          <p className="form-note">🔒 {t.form.note}</p>
+          <p className="form-note">{t.form.note}</p>
 
           <div className="flow-actions">
             {hasForm && (

@@ -168,7 +168,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .spacer { flex: 1; }
 .page { min-height: 100vh; background: var(--bg-page); padding-bottom: 8rem; }
 
-.form-error { color: var(--danger); font-weight: 600; }
+.form-error { color: var(--danger); font-weight: 600; overflow-wrap: anywhere; }
 .form-note { color: var(--ink-soft); font-size: 1.9rem; }
 .empty { color: var(--ink-soft); padding: 2rem 0; }
 .flash {

@@ -42,7 +42,7 @@ export default async function MePage() {
           {!hasOpen ? (
             <p className="form-note">{t.console.noOpen}</p>
           ) : todo.length === 0 ? (
-            <p className="form-note">✓ {t.console.allDone}</p>
+            <p className="form-note">{t.console.allDone}</p>
           ) : (
             <ul className="todo-list">
               {todo.map((c) => (
