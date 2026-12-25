@@ -36,6 +36,21 @@ function authHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+// Mặc định là server FastAPI (POST {text} → {label, score}), như bản trên Render.
+// Chỉ dùng kiểu Gradio khi đặt rõ PHOBERT_API_MODE=gradio.
+const isGradio = () => process.env.PHOBERT_API_MODE?.trim().toLowerCase() === 'gradio';
+
+// Địa chỉ web đang gọi, để trang admin chỉ ra khi lỗi.
+// Chỉ lấy tên miền + đường dẫn, vì phần ?... có thể chứa token.
+export function phobertAddress(): string {
+  try {
+    const { origin, pathname } = new URL(process.env.PHOBERT_API_URL ?? '');
+    return isGradio() ? `${origin}${pathname.replace(/\/+$/, '')}/gradio_api/call/predict` : origin + pathname;
+  } catch {
+    return 'PHOBERT_API_URL';
+  }
+}
+
 // FastAPI: 1 request, trả JSON thẳng.
 async function callFastApi(url: string, text: string, signal: AbortSignal): Promise<Prediction> {
   const res = await fetch(url, {
@@ -80,7 +95,6 @@ async function callGradio(base: string, text: string, signal: AbortSignal): Prom
     const data = JSON.parse(dataLine?.slice(5).trim() ?? 'null') as unknown[];
     return (data?.[0] ?? {}) as Prediction; // output gr.JSON → {"label", "score"}
   }
-  // Hay gặp khi quên đặt PHOBERT_API_MODE=fastapi: server FastAPI không có đường dẫn của Gradio
   throw new Error('PhoBERT HTTP 404: no Gradio endpoint here. Check PHOBERT_API_URL and PHOBERT_API_MODE.');
 }
 
@@ -89,14 +103,12 @@ async function callGradio(base: string, text: string, signal: AbortSignal): Prom
 export async function analyzeText(text: string): Promise<{ label: Sentiment; score: number | null }> {
   const url = process.env.PHOBERT_API_URL;
   if (!url) throw new Error('Missing PHOBERT_API_URL');
-  // 'gradio' (mặc định): Space Gradio miễn phí. 'fastapi': server FastAPI riêng (POST {text} → {label, score}).
-  const mode = process.env.PHOBERT_API_MODE === 'fastapi' ? 'fastapi' : 'gradio';
 
   let lastError: unknown;
   for (let i = 0; i < ATTEMPTS; i++) {
     try {
       const signal = AbortSignal.timeout(TIMEOUT_MS);
-      const body = mode === 'gradio' ? await callGradio(url, text, signal) : await callFastApi(url, text, signal);
+      const body = isGradio() ? await callGradio(url, text, signal) : await callFastApi(url, text, signal);
       const label = normalizeLabel(body.label);
       if (!label) throw new Error(`Unknown label from PhoBERT: ${String(body.label)}`);
       const score = Math.min(1, Math.max(0, Number(body.score) || 0));

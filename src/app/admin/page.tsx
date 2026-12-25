@@ -10,7 +10,7 @@ import NewAdminForm from '@/components/NewAdminForm';
 import PendingButton from '@/components/PendingButton';
 import { createClient, getCurrentProfile, getCurrentUser } from '@/lib/supabase/server';
 import { getModerationData, getSentimentByLecturer, hit, type ModReview } from '@/lib/moderation';
-import { countReviewSentiment } from '@/lib/sentiment';
+import { countReviewSentiment, phobertAddress } from '@/lib/sentiment';
 import { semesterKey } from '@/lib/reflect';
 import { accountName } from '@/lib/format';
 import { assignableRoles, canEditUser, isStaff, type Role } from '@/lib/roles';
@@ -112,8 +112,9 @@ const TabInput = ({ tab }: { tab: Tab }) => <input type="hidden" name="tab" valu
 function aiReason(t: Dict, code: string) {
   const e = t.admin.aiError;
   if (/^5\d\d$/.test(code)) return fmt(e.down, { code });
-  if (/^4\d\d$/.test(code)) return fmt(e.address, { code });
-  return code === 'timeout' ? e.timeout : code === 'network' ? e.network : e.other;
+  if (/^4\d\d$/.test(code)) return fmt(e.address, { code, url: phobertAddress() });
+  if (code === 'network') return fmt(e.network, { url: phobertAddress() });
+  return code === 'timeout' ? e.timeout : e.other;
 }
 
 async function Moderation({ t, locale, ai, q }: { t: Dict; locale: Locale; ai?: string; q: string }) {

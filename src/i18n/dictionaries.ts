@@ -232,9 +232,9 @@ export const en = {
     aiDone: { one: '{n} review analyzed.', other: '{n} reviews analyzed.' } as Plural,
     aiError: {
       down: 'The PhoBERT service is failing or suspended (HTTP {code}). Check it on Render.',
-      address: 'The PhoBERT address is wrong or refused the request (HTTP {code}). Check PHOBERT_API_URL and PHOBERT_API_MODE.',
+      address: 'There is no PhoBERT at {url}, or it refused the request (HTTP {code}). Check PHOBERT_API_URL.',
       timeout: 'PhoBERT did not answer in time. It may still be waking up, so try again in a minute.',
-      network: 'Could not connect to PhoBERT. Check PHOBERT_API_URL.',
+      network: 'Could not connect to {url}. Check PHOBERT_API_URL.',
       other: 'Something failed during the analysis. See the server log.',
     },
   },
@@ -636,9 +636,9 @@ export const vi: Dict = {
     aiDone: { one: 'Vừa phân tích xong {n} review.', other: 'Vừa phân tích xong {n} review.' },
     aiError: {
       down: 'Dịch vụ PhoBERT đang hỏng hoặc bị tạm dừng (HTTP {code}). Hãy kiểm tra trên Render.',
-      address: 'Địa chỉ PhoBERT sai hoặc từ chối yêu cầu (HTTP {code}). Hãy kiểm tra PHOBERT_API_URL và PHOBERT_API_MODE.',
+      address: 'Địa chỉ {url} không có PhoBERT hoặc từ chối yêu cầu (HTTP {code}). Hãy kiểm tra PHOBERT_API_URL.',
       timeout: 'PhoBERT chưa trả lời kịp, có thể đang khởi động. Hãy bấm lại sau 1 phút.',
-      network: 'Không kết nối được tới PhoBERT. Hãy kiểm tra PHOBERT_API_URL.',
+      network: 'Không kết nối được tới {url}. Hãy kiểm tra PHOBERT_API_URL.',
       other: 'Có lỗi khi phân tích. Xem log của server để biết chi tiết.',
     },
   },
